@@ -582,7 +582,14 @@
       "toastBulkDeleted": "연락처 {count}개가 삭제되었습니다",
       "filterByTag": "{name}(으)로 필터링",
       "removeTagFilter": "{name} 필터 제거",
-      "selectContact": "{name} 선택"
+      "selectContact": "{name} 선택",
+      "deleteAllBtn": "모두 삭제",
+      "deleteAllMatchingBtn": "일치 항목 삭제 ({count})",
+      "selectAllMatching": "전체 {count}개 연락처 선택",
+      "allMatchingSelected": "전체 {count}개 연락처 선택됨",
+      "deleteAllTitle": "모든 연락처 삭제",
+      "deleteAllDesc": "전체 {count}개의 연락처를 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다.",
+      "deleteAllMatchingDesc": "일치하는 {count}개의 연락처를 모두 삭제하시겠습니까? 이 작업은 되돌릴 수 없습니다."
     },
     "form": {
       "addTitle": "연락처 추가",

@@ -55,12 +55,14 @@ import { ContactDetailView } from '@/components/contacts/contact-detail-view';
 import { ImportModal } from '@/components/contacts/import-modal';
 import { CustomFieldsManager } from '@/components/contacts/custom-fields-manager';
 import { useCan } from '@/hooks/use-can';
+import { useAuth } from '@/hooks/use-auth';
 import { GatedButton } from '@/components/ui/gated-button';
 import { useLocale, useTranslations } from 'next-intl';
 import {
   contactSearchFilter,
   contactSearchPattern,
 } from '@/lib/contacts/search-filter';
+import { deleteAllMatchingContacts } from '@/lib/contacts/bulk-delete';
 import { pageAfterRangeError, pageAfterShrink } from '@/lib/contacts/page-bounds';
 
 const PAGE_SIZE = 25;
@@ -76,6 +78,7 @@ export default function ContactsPage() {
   const supabase = createClient();
   const canEdit = useCan('send-messages');
   const canEditSettings = useCan('edit-settings');
+  const { accountId } = useAuth();
 
   const [contacts, setContacts] = useState<ContactWithTags[]>([]);
   const [loading, setLoading] = useState(true);
@@ -97,9 +100,10 @@ export default function ContactsPage() {
   const [deleteTarget, setDeleteTarget] = useState<Contact | null>(null);
   const [deleting, setDeleting] = useState(false);
 
-  // Bulk selection (page-scoped — only the loaded rows are selectable)
+  // Bulk selection (page-scoped by default, with optional select-all across pages)
   const [selected, setSelected] = useState<Set<string>>(new Set());
-  const [bulkDeleteOpen, setBulkDeleteOpen] = useState(false);
+  const [selectAllMatching, setSelectAllMatching] = useState(false);
+  const [bulkDeleteMode, setBulkDeleteMode] = useState<'selected' | 'all' | null>(null);
 
   // All tags for display
   const [tagsMap, setTagsMap] = useState<Record<string, Tag>>({});
@@ -132,6 +136,7 @@ export default function ContactsPage() {
     // referred to the old page/search results so the bulk bar can't
     // act on rows the user can no longer see.
     setSelected(new Set());
+    setSelectAllMatching(false);
 
     const from = page * PAGE_SIZE;
     const to = from + PAGE_SIZE - 1;
@@ -295,6 +300,7 @@ export default function ContactsPage() {
   const someOnPageSelected = contacts.some((c) => selected.has(c.id));
 
   function toggleSelectAll() {
+    setSelectAllMatching(false);
     setSelected((prev) => {
       const next = new Set(prev);
       if (allOnPageSelected) {
@@ -307,6 +313,7 @@ export default function ContactsPage() {
   }
 
   function toggleSelect(id: string) {
+    setSelectAllMatching(false);
     setSelected((prev) => {
       const next = new Set(prev);
       if (next.has(id)) next.delete(id);
@@ -316,7 +323,35 @@ export default function ContactsPage() {
   }
 
   async function handleBulkDelete() {
+    const deleteAll = bulkDeleteMode === 'all' || selectAllMatching;
     const ids = [...selected];
+
+    if (deleteAll) {
+      if (!accountId || totalCount === 0) return;
+      setDeleting(true);
+
+      const { error } = await deleteAllMatchingContacts({
+        supabase,
+        accountId,
+        search,
+        selectedTagIds,
+      });
+
+      if (error) {
+        toast.error(t('toastBulkFailedDelete'));
+      } else {
+        toast.success(t('toastBulkDeleted', { count: totalCount }));
+        setSelected(new Set());
+        setSelectAllMatching(false);
+        if (page !== 0) setPage(0);
+        else fetchContacts();
+      }
+
+      setDeleting(false);
+      setBulkDeleteMode(null);
+      return;
+    }
+
     if (ids.length === 0) return;
     setDeleting(true);
 
@@ -327,11 +362,12 @@ export default function ContactsPage() {
     } else {
       toast.success(t('toastBulkDeleted', { count: ids.length }));
       setSelected(new Set());
+      setSelectAllMatching(false);
       fetchContacts();
     }
 
     setDeleting(false);
-    setBulkDeleteOpen(false);
+    setBulkDeleteMode(null);
   }
 
   const totalPages = Math.ceil(totalCount / PAGE_SIZE);
@@ -480,6 +516,22 @@ export default function ContactsPage() {
               )}
             </PopoverContent>
           </Popover>
+
+          {totalCount > 0 && (
+            <GatedButton
+              variant="outline"
+              canAct={canEdit}
+              gateReason={tGate('reasons.deleteContacts')}
+              disabled={!accountId}
+              onClick={() => setBulkDeleteMode('all')}
+              className="border-destructive/40 text-destructive hover:bg-destructive/10 hover:text-destructive sm:ml-auto shrink-0"
+            >
+              <Trash2 className="size-4" />
+              {hasActiveFilters
+                ? t('deleteAllMatchingBtn', { count: totalCount })
+                : t('deleteAllBtn')}
+            </GatedButton>
+          )}
         </div>
 
         {/* Active tag-filter chips */}
@@ -520,15 +572,31 @@ export default function ContactsPage() {
 
       {/* Bulk action bar */}
       {selected.size > 0 && (
-        <div className="flex items-center justify-between gap-4 rounded-lg border border-border bg-muted/40 px-4 py-2">
-          <p className="text-sm text-foreground">
-            {t('selectedCount', { count: selected.size })}
-          </p>
+        <div className="flex flex-wrap items-center justify-between gap-4 rounded-lg border border-border bg-muted/40 px-4 py-2">
+          <div className="flex flex-wrap items-center gap-3">
+            <p className="text-sm text-foreground">
+              {selectAllMatching
+                ? t('allMatchingSelected', { count: totalCount })
+                : t('selectedCount', { count: selected.size })}
+            </p>
+            {allOnPageSelected && totalCount > contacts.length && !selectAllMatching && (
+              <button
+                type="button"
+                onClick={() => setSelectAllMatching(true)}
+                className="text-sm font-medium text-primary hover:underline"
+              >
+                {t('selectAllMatching', { count: totalCount })}
+              </button>
+            )}
+          </div>
           <div className="flex items-center gap-2">
             <Button
               variant="ghost"
               size="sm"
-              onClick={() => setSelected(new Set())}
+              onClick={() => {
+                setSelected(new Set());
+                setSelectAllMatching(false);
+              }}
               className="text-muted-foreground hover:text-foreground"
             >
               {t('clearSelection')}
@@ -538,7 +606,8 @@ export default function ContactsPage() {
               size="sm"
               canAct={canEdit}
               gateReason={tGate('reasons.deleteContacts')}
-              onClick={() => setBulkDeleteOpen(true)}
+              disabled={selectAllMatching && !accountId}
+              onClick={() => setBulkDeleteMode('selected')}
             >
               <Trash2 className="size-4" />
               {t('deleteSelected')}
@@ -559,6 +628,7 @@ export default function ContactsPage() {
                   onCheckedChange={toggleSelectAll}
                   disabled={contacts.length === 0}
                   aria-label={t('selectAllOnPage')}
+                  className="border-muted-foreground/40"
                 />
               </TableHead>
               <TableHead className="text-muted-foreground">{t('tableColumns.name')}</TableHead>
@@ -618,6 +688,7 @@ export default function ContactsPage() {
                       checked={selected.has(contact.id)}
                       onCheckedChange={() => toggleSelect(contact.id)}
                       aria-label={t('selectContact', { name: contact.name || contact.phone })}
+                      className="border-muted-foreground/40"
                     />
                   </TableCell>
                   <TableCell className="text-foreground font-medium">
@@ -818,20 +889,31 @@ export default function ContactsPage() {
       </Dialog>
 
       {/* Bulk Delete Confirmation */}
-      <Dialog open={bulkDeleteOpen} onOpenChange={setBulkDeleteOpen}>
+      <Dialog
+        open={bulkDeleteMode !== null}
+        onOpenChange={(open) => {
+          if (!open) setBulkDeleteMode(null);
+        }}
+      >
         <DialogContent className="bg-popover border-border text-popover-foreground sm:max-w-sm">
           <DialogHeader>
             <DialogTitle className="text-popover-foreground">
-              {t('deleteBulkTitle')}
+              {bulkDeleteMode === 'all' || selectAllMatching
+                ? t('deleteAllTitle')
+                : t('deleteBulkTitle')}
             </DialogTitle>
             <DialogDescription className="text-muted-foreground">
-              {t('deleteBulkDesc', { count: selected.size })}
+              {bulkDeleteMode === 'all' || selectAllMatching
+                ? hasActiveFilters
+                  ? t('deleteAllMatchingDesc', { count: totalCount })
+                  : t('deleteAllDesc', { count: totalCount })
+                : t('deleteBulkDesc', { count: selected.size })}
             </DialogDescription>
           </DialogHeader>
           <DialogFooter className="bg-popover border-border">
             <Button
               variant="outline"
-              onClick={() => setBulkDeleteOpen(false)}
+              onClick={() => setBulkDeleteMode(null)}
               className="border-border text-muted-foreground hover:bg-muted"
             >
               {t('cancel')}

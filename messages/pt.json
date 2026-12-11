@@ -582,7 +582,14 @@
       "toastBulkDeleted": "{count, plural, =1 {# contato excluído} other {# contatos excluídos}}",
       "filterByTag": "Filtrar por {name}",
       "removeTagFilter": "Remover o filtro {name}",
-      "selectContact": "Selecionar {name}"
+      "selectContact": "Selecionar {name}",
+      "deleteAllBtn": "Excluir todos",
+      "deleteAllMatchingBtn": "Excluir correspondentes ({count})",
+      "selectAllMatching": "Selecionar todos os {count} contatos",
+      "allMatchingSelected": "Todos os {count} contatos selecionados",
+      "deleteAllTitle": "Excluir todos os contatos",
+      "deleteAllDesc": "Tem certeza de que deseja excluir todos os {count} contatos? Esta ação não pode ser desfeita.",
+      "deleteAllMatchingDesc": "Tem certeza de que deseja excluir todos os {count} contatos correspondentes? Esta ação não pode ser desfeita."
     },
     "form": {
       "addTitle": "Adicionar contato",

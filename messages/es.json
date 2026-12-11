@@ -582,7 +582,14 @@
       "toastBulkDeleted": "{count} contactos eliminados",
       "filterByTag": "Filtrar por {name}",
       "removeTagFilter": "Quitar el filtro {name}",
-      "selectContact": "Seleccionar {name}"
+      "selectContact": "Seleccionar {name}",
+      "deleteAllBtn": "Eliminar todos",
+      "deleteAllMatchingBtn": "Eliminar coincidencias ({count})",
+      "selectAllMatching": "Seleccionar los {count} contactos",
+      "allMatchingSelected": "Los {count} contactos seleccionados",
+      "deleteAllTitle": "Eliminar todos los contactos",
+      "deleteAllDesc": "¿Seguro que quieres eliminar los {count} contactos? Esta acción no se puede deshacer.",
+      "deleteAllMatchingDesc": "¿Seguro que quieres eliminar los {count} contactos que coinciden? Esta acción no se puede deshacer."
     },
     "form": {
       "addTitle": "Agregar contacto",

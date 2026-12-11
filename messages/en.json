@@ -582,7 +582,14 @@
       "toastBulkDeleted": "{count} contacts deleted",
       "filterByTag": "Filter by {name}",
       "removeTagFilter": "Remove {name} filter",
-      "selectContact": "Select {name}"
+      "selectContact": "Select {name}",
+      "deleteAllBtn": "Delete all",
+      "deleteAllMatchingBtn": "Delete matching ({count})",
+      "selectAllMatching": "Select all {count} contacts",
+      "allMatchingSelected": "All {count} contacts selected",
+      "deleteAllTitle": "Delete All Contacts",
+      "deleteAllDesc": "Are you sure you want to delete all {count} contacts? This action cannot be undone.",
+      "deleteAllMatchingDesc": "Are you sure you want to delete all {count} matching contacts? This action cannot be undone."
     },
     "form": {
       "addTitle": "Add Contact",
