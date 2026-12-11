@@ -3,6 +3,7 @@
 import { useState, useEffect, useLayoutEffect, useCallback, useRef, useMemo } from "react";
 import { createClient } from "@/lib/supabase/client";
 import { useAuth } from "@/hooks/use-auth";
+import { useCan } from "@/hooks/use-can";
 import { usePresence } from "@/hooks/use-presence";
 import { PresenceDot } from "@/components/presence/presence-dot";
 import { presenceLabel } from "@/lib/presence";
@@ -27,6 +28,8 @@ import {
   RefreshCw,
   PanelRightOpen,
   PanelRightClose,
+  Trash2,
+  Loader2,
 } from "lucide-react";
 import { format, isToday, isYesterday, differenceInHours } from "date-fns";
 import { useLocale, useTranslations } from "next-intl";
@@ -68,6 +71,15 @@ import {
 } from "@/lib/inbox/business-reaction";
 import { toast } from "sonner";
 import { Button } from "@/components/ui/button";
+import { GatedButton } from "@/components/ui/gated-button";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
 import {
   confirmedSendUpdate,
   isTempMessage,
@@ -95,6 +107,11 @@ interface MessageThreadProps {
     conversationId: string,
     assignedAgentId: string | null,
   ) => void;
+  onDeleteMessage?: (
+    messageId: string,
+    preview?: { last_message_text: string; last_message_at: string },
+  ) => void;
+  onDeleteConversation?: (conversationId: string) => void;
   /**
    * On mobile, the thread is shown full-screen with the conversation list
    * hidden. This callback lets the page deselect the active conversation
@@ -181,6 +198,8 @@ export function MessageThread({
   onUpdateMessage,
   onStatusChange,
   onAssignChange,
+  onDeleteMessage,
+  onDeleteConversation,
   onBack,
   resyncToken = 0,
   onRefresh,
@@ -191,10 +210,15 @@ export function MessageThread({
   const locale = useLocale();
   const tTimer = useTranslations("Inbox.sessionTimer");
   const tQuote = useTranslations("Inbox.replyQuote");
+  const tGate = useTranslations("GatedButton");
 
   const { user } = useAuth();
+  const canDelete = useCan("send-messages");
   const { getPresence, getRow, now } = usePresence();
   const [loading, setLoading] = useState(false);
+  const [deleteMsgTarget, setDeleteMsgTarget] = useState<Message | null>(null);
+  const [deleteConvOpen, setDeleteConvOpen] = useState(false);
+  const [deleting, setDeleting] = useState(false);
   const scrollRef = useRef<HTMLDivElement>(null);
   const scrollAnchorRef = useRef<{ scrollHeight: number; scrollTop: number } | null>(null);
   const [olderPages, setOlderPages] = useState<{
@@ -538,6 +562,8 @@ export function MessageThread({
   // a quote pulled from conversation A shouldn't bleed into conversation B.
   useEffect(() => {
     setReplyTo(null);
+    setDeleteMsgTarget(null);
+    setDeleteConvOpen(false);
   }, [conversationId]);
 
   // Reset the server-side unread_count to 0 whenever an unread count
@@ -971,6 +997,79 @@ export function MessageThread({
     [conversation, onAssignChange, t],
   );
 
+  const handleConfirmDeleteMessage = useCallback(async () => {
+    if (!deleteMsgTarget || !conversation) return;
+    setDeleting(true);
+
+    const target = deleteMsgTarget;
+    const supabase = createClient();
+    const { error } = await supabase
+      .from("messages")
+      .delete()
+      .eq("id", target.id);
+
+    if (error) {
+      toast.error(t("deleteMessageFailed"));
+    } else {
+      const remaining = messages.filter((m) => m.id !== target.id);
+      const wasLastMessage = messages[messages.length - 1]?.id === target.id;
+      let preview:
+        | { last_message_text: string; last_message_at: string }
+        | undefined;
+
+      if (wasLastMessage) {
+        const nextLast = remaining[remaining.length - 1];
+        preview = {
+          last_message_text: nextLast?.content_text ?? "",
+          last_message_at: nextLast?.created_at ?? conversation.created_at,
+        };
+        await supabase
+          .from("conversations")
+          .update(preview)
+          .eq("id", conversation.id);
+      }
+
+      onDeleteMessage?.(target.id, preview);
+      toast.success(t("messageDeleted"));
+    }
+
+    setDeleting(false);
+    setDeleteMsgTarget(null);
+  }, [conversation, deleteMsgTarget, messages, onDeleteMessage, t]);
+
+  const handleConfirmDeleteConversation = useCallback(async () => {
+    if (!conversation) return;
+    setDeleting(true);
+
+    const supabase = createClient();
+    const { error: dealErr } = await supabase
+      .from("deals")
+      .update({ conversation_id: null })
+      .eq("conversation_id", conversation.id);
+
+    if (dealErr) {
+      toast.error(t("deleteConversationFailed"));
+      setDeleting(false);
+      setDeleteConvOpen(false);
+      return;
+    }
+
+    const { error } = await supabase
+      .from("conversations")
+      .delete()
+      .eq("id", conversation.id);
+
+    if (error) {
+      toast.error(t("deleteConversationFailed"));
+    } else {
+      onDeleteConversation?.(conversation.id);
+      toast.success(t("conversationDeleted"));
+    }
+
+    setDeleting(false);
+    setDeleteConvOpen(false);
+  }, [conversation, onDeleteConversation, t]);
+
   // Empty state — same WhatsApp-style doodle background as the active
   // thread below, so swapping between empty/selected doesn't change the
   // pattern under the user's eye.
@@ -1189,6 +1288,21 @@ export function MessageThread({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+
+          {onDeleteConversation && (
+            <GatedButton
+              variant="ghost"
+              size="icon-sm"
+              canAct={canDelete}
+              gateReason={tGate("reasons.deleteConversations")}
+              onClick={() => setDeleteConvOpen(true)}
+              aria-label={t("deleteConversation")}
+              title={t("deleteConversation")}
+              className="h-7 w-7 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+            >
+              <Trash2 className="h-3.5 w-3.5" />
+            </GatedButton>
+          )}
         </div>
       </div>
 
@@ -1257,6 +1371,13 @@ export function MessageThread({
                         onReact={(emoji) => {
                           if (emoji) void postReaction(msg.id, emoji);
                         }}
+                        onDelete={
+                          canDelete &&
+                          onDeleteMessage &&
+                          !isTempMessage(msg)
+                            ? () => setDeleteMsgTarget(msg)
+                            : undefined
+                        }
                       >
                         <MessageBubble
                           message={msg}
@@ -1322,6 +1443,73 @@ export function MessageThread({
         onActiveIdChange={handleMediaChange}
         contactLabel={contactDisplayName}
       />
+
+      {/* Delete Message Confirmation */}
+      <Dialog
+        open={deleteMsgTarget !== null}
+        onOpenChange={(open) => {
+          if (!open) setDeleteMsgTarget(null);
+        }}
+      >
+        <DialogContent className="bg-popover border-border text-popover-foreground sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-popover-foreground">
+              {t("deleteMessageTitle")}
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              {t("deleteMessageDesc")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="bg-popover border-border">
+            <Button
+              variant="outline"
+              onClick={() => setDeleteMsgTarget(null)}
+              className="border-border text-muted-foreground hover:bg-muted"
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void handleConfirmDeleteMessage()}
+              disabled={deleting}
+            >
+              {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {t("deleteBtn")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
+
+      {/* Delete Conversation Confirmation */}
+      <Dialog open={deleteConvOpen} onOpenChange={setDeleteConvOpen}>
+        <DialogContent className="bg-popover border-border text-popover-foreground sm:max-w-sm">
+          <DialogHeader>
+            <DialogTitle className="text-popover-foreground">
+              {t("deleteConversationTitle")}
+            </DialogTitle>
+            <DialogDescription className="text-muted-foreground">
+              {t("deleteConversationDesc")}
+            </DialogDescription>
+          </DialogHeader>
+          <DialogFooter className="bg-popover border-border">
+            <Button
+              variant="outline"
+              onClick={() => setDeleteConvOpen(false)}
+              className="border-border text-muted-foreground hover:bg-muted"
+            >
+              {t("cancel")}
+            </Button>
+            <Button
+              variant="destructive"
+              onClick={() => void handleConfirmDeleteConversation()}
+              disabled={deleting}
+            >
+              {deleting && <Loader2 className="h-4 w-4 animate-spin" />}
+              {t("deleteBtn")}
+            </Button>
+          </DialogFooter>
+        </DialogContent>
+      </Dialog>
     </div>
   );
 }

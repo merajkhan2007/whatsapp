@@ -386,7 +386,18 @@
       "assigneeNoLongerMember": "That teammate is no longer a member of this account",
       "networkError": "network error",
       "documentFallback": "Document",
-      "you": "You"
+      "you": "You",
+      "deleteConversation": "Delete conversation",
+      "deleteConversationTitle": "Delete Conversation",
+      "deleteConversationDesc": "Are you sure you want to delete this conversation and all its messages? Linked contacts and deals will be kept.",
+      "deleteMessageTitle": "Delete Message",
+      "deleteMessageDesc": "Are you sure you want to delete this message from the CRM? This only removes it from your inbox, not from WhatsApp.",
+      "cancel": "Cancel",
+      "deleteBtn": "Delete",
+      "messageDeleted": "Message deleted",
+      "deleteMessageFailed": "Failed to delete message",
+      "conversationDeleted": "Conversation deleted",
+      "deleteConversationFailed": "Failed to delete conversation"
     },
     "sessionTimer": {
       "expired": "Expired",
@@ -2543,6 +2554,7 @@
       "createBroadcasts": "create broadcasts",
       "addOrImportContacts": "add or import contacts",
       "deleteContacts": "delete contacts",
+      "deleteConversations": "delete conversations",
       "createFlows": "create flows",
       "createPipelines": "create pipelines",
       "createDeals": "create deals",

@@ -386,7 +386,18 @@
       "assigneeNoLongerMember": "해당 팀원은 더 이상 이 계정의 멤버가 아닙니다",
       "networkError": "네트워크 오류",
       "documentFallback": "문서",
-      "you": "나"
+      "you": "나",
+      "deleteConversation": "대화 삭제",
+      "deleteConversationTitle": "대화 삭제",
+      "deleteConversationDesc": "이 대화와 모든 메시지를 삭제하시겠습니까? 연결된 연락처와 거래는 유지됩니다.",
+      "deleteMessageTitle": "메시지 삭제",
+      "deleteMessageDesc": "CRM에서 이 메시지를 삭제하시겠습니까? 받은 편지함에서만 제거되며 WhatsApp에서는 삭제되지 않습니다.",
+      "cancel": "취소",
+      "deleteBtn": "삭제",
+      "messageDeleted": "메시지가 삭제되었습니다",
+      "deleteMessageFailed": "메시지를 삭제하지 못했습니다",
+      "conversationDeleted": "대화가 삭제되었습니다",
+      "deleteConversationFailed": "대화를 삭제하지 못했습니다"
     },
     "sessionTimer": {
       "expired": "만료됨",
@@ -2543,6 +2554,7 @@
       "createBroadcasts": "브로드캐스트를 만들",
       "addOrImportContacts": "연락처를 추가하거나 가져올",
       "deleteContacts": "연락처를 삭제할",
+      "deleteConversations": "대화를 삭제할",
       "createFlows": "플로우를 만들",
       "createPipelines": "파이프라인을 만들",
       "createDeals": "거래를 만들",

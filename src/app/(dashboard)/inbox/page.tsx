@@ -292,6 +292,13 @@ function InboxPageInner() {
           prev.map((m) => (m.id === newMsg.id ? { ...m, ...newMsg } : m))
         );
       }
+
+      if (event.eventType === "DELETE") {
+        const oldId = event.old?.id;
+        if (oldId) {
+          setMessages((prev) => prev.filter((m) => m.id !== oldId));
+        }
+      }
     },
     [activeConversation, hydrateConversation]
   );
@@ -354,8 +361,22 @@ function InboxPageInner() {
           );
         }
       }
+
+      if (event.eventType === "DELETE") {
+        const oldId = event.old?.id;
+        if (oldId) {
+          setConversations((prev) => prev.filter((c) => c.id !== oldId));
+          if (activeConversation?.id === oldId) {
+            setActiveConversation(null);
+            setActiveContact(null);
+            setMessages([]);
+            autoSelectedForDeepLinkRef.current = null;
+            router.replace("/inbox", { scroll: false });
+          }
+        }
+      }
     },
-    [activeConversation, hydrateConversation]
+    [activeConversation, hydrateConversation, router]
   );
 
   // Subscribe to realtime. The `isConnected` flag below feeds the
@@ -580,6 +601,37 @@ function InboxPageInner() {
     [activeConversation]
   );
 
+  const handleDeleteMessage = useCallback(
+    (
+      messageId: string,
+      preview?: { last_message_text: string; last_message_at: string }
+    ) => {
+      setMessages((prev) => prev.filter((m) => m.id !== messageId));
+      if (preview && activeConversation) {
+        const convId = activeConversation.id;
+        setConversations((prev) =>
+          prev.map((c) => (c.id === convId ? { ...c, ...preview } : c))
+        );
+        setActiveConversation((prev) => (prev ? { ...prev, ...preview } : prev));
+      }
+    },
+    [activeConversation]
+  );
+
+  const handleDeleteConversation = useCallback(
+    (conversationId: string) => {
+      setConversations((prev) => prev.filter((c) => c.id !== conversationId));
+      if (activeConversation?.id === conversationId) {
+        setActiveConversation(null);
+        setActiveContact(null);
+        setMessages([]);
+        autoSelectedForDeepLinkRef.current = null;
+        router.replace("/inbox", { scroll: false });
+      }
+    },
+    [activeConversation?.id, router]
+  );
+
   // On mobile (<lg) we show a SINGLE pane — either the list or the
   // thread — rather than cramming both side-by-side. Selecting a
   // conversation slides the thread in; the thread's back button pops
@@ -646,6 +698,8 @@ function InboxPageInner() {
             onUpdateMessage={handleUpdateMessage}
             onStatusChange={handleStatusChange}
             onAssignChange={handleAssignChange}
+            onDeleteMessage={handleDeleteMessage}
+            onDeleteConversation={handleDeleteConversation}
             onBack={handleCloseConversation}
             resyncToken={resyncToken}
             onRefresh={handleManualRefresh}

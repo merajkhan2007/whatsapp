@@ -386,7 +386,18 @@
       "assigneeNoLongerMember": "Ese compañero ya no es miembro de esta cuenta",
       "networkError": "error de red",
       "documentFallback": "Documento",
-      "you": "Tú"
+      "you": "Tú",
+      "deleteConversation": "Eliminar conversación",
+      "deleteConversationTitle": "Eliminar conversación",
+      "deleteConversationDesc": "¿Seguro que quieres eliminar esta conversación y todos sus mensajes? Los contactos y negocios vinculados se conservarán.",
+      "deleteMessageTitle": "Eliminar mensaje",
+      "deleteMessageDesc": "¿Seguro que quieres eliminar este mensaje del CRM? Esto solo lo quita de tu bandeja de entrada, no de WhatsApp.",
+      "cancel": "Cancelar",
+      "deleteBtn": "Eliminar",
+      "messageDeleted": "Mensaje eliminado",
+      "deleteMessageFailed": "Error al eliminar el mensaje",
+      "conversationDeleted": "Conversación eliminada",
+      "deleteConversationFailed": "Error al eliminar la conversación"
     },
     "sessionTimer": {
       "expired": "Expirada",
@@ -2543,6 +2554,7 @@
       "createBroadcasts": "crear difusiones",
       "addOrImportContacts": "agregar o importar contactos",
       "deleteContacts": "eliminar contactos",
+      "deleteConversations": "eliminar conversaciones",
       "createFlows": "crear flujos",
       "createPipelines": "crear pipelines",
       "createDeals": "crear negocios",
