@@ -8,6 +8,12 @@ import {
   canSendMessages,
   canTransferOwnership,
   canViewOnly,
+  canViewAuditLogs,
+  canAssignConversations,
+  canDeleteRecords,
+  canExportData,
+  canViewReports,
+  isAssignableTeamRole,
   hasMinRole,
   isAccountRole,
   roleRank,
@@ -86,16 +92,16 @@ describe("isAccountRole", () => {
 });
 
 describe("capability predicates", () => {
-  it("canManageMembers: admin+ only", () => {
+  it("canManageMembers: owner only", () => {
     expect(canManageMembers("owner")).toBe(true);
-    expect(canManageMembers("admin")).toBe(true);
+    expect(canManageMembers("admin")).toBe(false);
     expect(canManageMembers("agent")).toBe(false);
     expect(canManageMembers("viewer")).toBe(false);
   });
 
-  it("canEditSettings: admin+ only", () => {
+  it("canEditSettings: owner only", () => {
     expect(canEditSettings("owner")).toBe(true);
-    expect(canEditSettings("admin")).toBe(true);
+    expect(canEditSettings("admin")).toBe(false);
     expect(canEditSettings("agent")).toBe(false);
     expect(canEditSettings("viewer")).toBe(false);
   });
@@ -126,5 +132,32 @@ describe("capability predicates", () => {
     expect(canTransferOwnership("admin")).toBe(false);
     expect(canTransferOwnership("agent")).toBe(false);
     expect(canTransferOwnership("viewer")).toBe(false);
+  });
+
+  it("canViewAuditLogs / canAssignConversations / canDeleteRecords / canExportData: owner only", () => {
+    for (const fn of [
+      canViewAuditLogs,
+      canAssignConversations,
+      canDeleteRecords,
+      canExportData,
+    ]) {
+      expect(fn("owner")).toBe(true);
+      expect(fn("admin")).toBe(false);
+      expect(fn("agent")).toBe(false);
+      expect(fn("viewer")).toBe(false);
+    }
+  });
+
+  it("canViewReports: owner and viewer only", () => {
+    expect(canViewReports("owner")).toBe(true);
+    expect(canViewReports("viewer")).toBe(true);
+    expect(canViewReports("agent")).toBe(false);
+  });
+
+  it("isAssignableTeamRole: only agent and viewer", () => {
+    expect(isAssignableTeamRole("agent")).toBe(true);
+    expect(isAssignableTeamRole("viewer")).toBe(true);
+    expect(isAssignableTeamRole("owner")).toBe(false);
+    expect(isAssignableTeamRole("admin")).toBe(false);
   });
 });

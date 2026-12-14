@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
 import { loadAiConfig } from '@/lib/ai/config';
+import { safeAdminDb } from '@/lib/ai/admin-client';
 import { generateAdCopyVariations } from '@/lib/ai/campaign-generator';
 import { AiError } from '@/lib/ai/types';
 import { getT } from '@/lib/i18n/translate';
@@ -43,7 +44,7 @@ export async function POST(request: Request) {
         ? body.business_name.trim().slice(0, 120)
         : undefined;
 
-    const config = await loadAiConfig(supabase, accountId, {
+    const config = await loadAiConfig(safeAdminDb(supabase), accountId, {
       requireActive: false,
     }).catch((err) => {
       console.error('[ai/ad-copy] loadAiConfig error:', err);

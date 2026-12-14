@@ -20,10 +20,10 @@
 import { NextResponse } from 'next/server';
 
 import {
-  getCurrentAccount,
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account';
+import { recordAuditLog } from '@/lib/auth/audit';
 import { generateApiKey } from '@/lib/api-keys/keys';
 import { normalizeScopes } from '@/lib/api-keys/scopes';
 import {
@@ -47,9 +47,8 @@ const SAFE_COLUMNS =
 
 export async function GET() {
   try {
-    // Any member can view the roster (RLS allows it); we just need a
-    // resolved account context.
-    const ctx = await getCurrentAccount();
+    // API keys are OWNER-only — never expose key prefixes or scopes to Agents/Viewers.
+    const ctx = await requireRole('owner');
 
     const { data, error } = await ctx.supabase
       .from('api_keys')
@@ -73,7 +72,7 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole('owner');
 
     const limit = checkRateLimit(
       `admin:apiKeyCreate:${ctx.userId}`,
@@ -148,10 +147,21 @@ export async function POST(request: Request) {
       );
     }
 
+    await recordAuditLog({
+      accountId: ctx.accountId,
+      actorUserId: ctx.userId,
+      actorRole: ctx.role,
+      action: 'api_key.created',
+      resourceType: 'api_key',
+      resourceId: data.id,
+      metadata: { name: rawName, scopes },
+      request,
+    });
+
     return NextResponse.json(
       {
         key: data,
-        // Plaintext — shown to the admin exactly once.
+        // Plaintext — shown to the owner exactly once.
         plaintext,
       },
       { status: 201 }

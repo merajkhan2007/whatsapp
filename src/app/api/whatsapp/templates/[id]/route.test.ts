@@ -15,7 +15,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 // ---------------------------------------------------------------------------
 
 /** Role `requireRole` reads off the caller's profile row. */
-let callerRole = 'admin'
+let callerRole = 'owner'
 
 const TEMPLATE = {
   id: '3f1c9d2e-4b5a-4c6d-8e7f-0a1b2c3d4e5f',
@@ -137,7 +137,7 @@ beforeEach(() => {
   __resetRateLimitForTests()
   templateUpdates.length = 0
   templateDeletes = 0
-  callerRole = 'admin'
+  callerRole = 'owner'
   templateRow = TEMPLATE
   supabaseMock = makeSupabaseMock()
   meta.editMessageTemplate.mockClear()

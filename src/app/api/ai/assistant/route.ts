@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
 import { loadAiConfig } from '@/lib/ai/config';
+import { safeAdminDb } from '@/lib/ai/admin-client';
 import { generateReply } from '@/lib/ai/generate';
 import { latestUserMessage } from '@/lib/ai/query';
 import {
@@ -60,7 +61,7 @@ export async function POST(request: Request) {
       );
     }
 
-    const config = await loadAiConfig(supabase, accountId, {
+    const config = await loadAiConfig(safeAdminDb(supabase), accountId, {
       requireActive: false,
     }).catch((err) => {
       console.error('[ai/assistant] loadAiConfig error:', err);

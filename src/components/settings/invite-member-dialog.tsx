@@ -39,7 +39,7 @@ import {
 import { useTranslations } from 'next-intl';
 import { useAuth } from '@/hooks/use-auth';
 
-type InviteRole = 'admin' | 'agent' | 'viewer';
+type InviteRole = 'agent' | 'viewer';
 
 interface InviteMemberDialogProps {
   open: boolean;
@@ -79,6 +79,7 @@ export function InviteMemberDialog({
   const { account } = useAuth();
   const [role, setRole] = useState<InviteRole>('agent');
   const [expiry, setExpiry] = useState<string>('7');
+  const [email, setEmail] = useState('');
   const [label, setLabel] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [result, setResult] = useState<CreatedInvite | null>(null);
@@ -86,6 +87,7 @@ export function InviteMemberDialog({
   function reset() {
     setRole('agent');
     setExpiry('7');
+    setEmail('');
     setLabel('');
     setResult(null);
     setSubmitting(false);
@@ -111,6 +113,7 @@ export function InviteMemberDialog({
         body: JSON.stringify({
           role,
           expiresInDays: Number(expiry),
+          email: email.trim() || undefined,
           label: trimmedLabel || undefined,
         }),
       });
@@ -277,14 +280,26 @@ export function InviteMemberDialog({
                     <SelectValue>{tRoles(role)}</SelectValue>
                   </SelectTrigger>
                   <SelectContent>
-                    <SelectItem value="admin">{tRoles('admin')}</SelectItem>
                     <SelectItem value="agent">{tRoles('agent')}</SelectItem>
                     <SelectItem value="viewer">{tRoles('viewer')}</SelectItem>
                   </SelectContent>
                 </Select>
                 <p className="text-xs text-muted-foreground">
-                  {tRoles(`${role}Hint` as 'adminHint' | 'agentHint' | 'viewerHint')}
+                  {tRoles(`${role}Hint` as 'agentHint' | 'viewerHint')}
                 </p>
+              </div>
+
+              <div className="space-y-2">
+                <Label className="text-muted-foreground">
+                  Email <span className="text-xs text-muted-foreground">{t('optional')}</span>
+                </Label>
+                <Input
+                  type="email"
+                  placeholder="staff@srisriacademy.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className="bg-muted border-border text-foreground placeholder:text-muted-foreground"
+                />
               </div>
 
               <div className="space-y-2">

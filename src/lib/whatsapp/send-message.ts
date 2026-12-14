@@ -20,6 +20,7 @@
 // ============================================================
 
 import type { SupabaseClient } from '@supabase/supabase-js';
+import { safeAdminDb } from '@/lib/ai/admin-client';
 
 import {
   sendTextMessage,
@@ -258,8 +259,9 @@ export async function sendMessageToConversation(
   const hasValidPhone = resolvedTarget.isPhone;
   const sanitizedPhone = hasValidPhone ? sendTarget : '';
 
-  // WhatsApp config, account-scoped.
-  const { data: config, error: configError } = await db
+  // WhatsApp config, account-scoped via server client (table RLS is owner-only).
+  const configDb = safeAdminDb(db);
+  const { data: config, error: configError } = await configDb
     .from('whatsapp_config')
     .select('*')
     .eq('account_id', accountId)
@@ -277,7 +279,7 @@ export async function sendMessageToConversation(
 
   // Self-heal legacy CBC ciphertexts. Fire-and-forget; idempotent.
   if (isLegacyFormat(config.access_token)) {
-    void db
+    void configDb
       .from('whatsapp_config')
       .update({ access_token: encrypt(accessToken) })
       .eq('id', config.id)

@@ -1,6 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
-let callerRole = 'admin'
+let callerRole = 'owner'
 let signedIn = true
 
 const configInserts: Record<string, unknown>[] = []
@@ -137,7 +137,7 @@ function metaCallCount() {
 
 beforeEach(() => {
   __resetRateLimitForTests()
-  callerRole = 'admin'
+  callerRole = 'owner'
   signedIn = true
   storedConfig = null
   configInserts.length = 0
@@ -171,8 +171,17 @@ describe('POST /api/whatsapp/config', () => {
     expect(serviceRole.lookups).toBe(0)
   })
 
-  it.each(['admin', 'owner'])('lets the %s role verify, register, subscribe and save', async (role) => {
-    callerRole = role
+  it('refuses the admin role before any Meta call (OWNER only)', async () => {
+    callerRole = 'admin'
+
+    const res = await saveConfig()
+
+    expect(res.status).toBe(403)
+    expect(metaCallCount()).toBe(0)
+  })
+
+  it('lets the owner role verify, register, subscribe and save', async () => {
+    callerRole = 'owner'
 
     const res = await saveConfig()
     const body = await res.json()
@@ -253,8 +262,16 @@ describe('DELETE /api/whatsapp/config', () => {
 })
 
 describe('GET /api/whatsapp/config', () => {
-  it('stays readable for a viewer and never returns the token', async () => {
-    callerRole = 'viewer'
+  it.each(['viewer', 'agent'])('blocks %s role with HTTP 403', async (role) => {
+    callerRole = role
+    storedConfig = STORED_CONFIG
+
+    const res = await GET()
+    expect(res.status).toBe(403)
+  })
+
+  it('allows owner and never returns the token', async () => {
+    callerRole = 'owner'
     storedConfig = STORED_CONFIG
 
     const res = await GET()

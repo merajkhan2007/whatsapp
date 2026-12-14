@@ -3,6 +3,7 @@ import { requireRole, toErrorResponse } from '@/lib/auth/account'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { loadAiConfig } from '@/lib/ai/config'
 import { retrieveKnowledge } from '@/lib/ai/knowledge'
+import { safeAdminDb } from '@/lib/ai/admin-client'
 import { generateReply } from '@/lib/ai/generate'
 import { buildSystemPrompt } from '@/lib/ai/defaults'
 import { latestUserMessage } from '@/lib/ai/query'
@@ -56,7 +57,8 @@ export async function POST(request: Request) {
       )
     }
 
-    const config = await loadAiConfig(supabase, accountId, {
+    const aiDb = safeAdminDb(supabase)
+    const config = await loadAiConfig(aiDb, accountId, {
       requireActive: false,
     }).catch((err) => {
       console.error('[ai/playground] loadAiConfig error:', err)
@@ -76,7 +78,7 @@ export async function POST(request: Request) {
     }
 
     const knowledge = await retrieveKnowledge(
-      supabase,
+      aiDb,
       accountId,
       config,
       latestUserMessage(messages),

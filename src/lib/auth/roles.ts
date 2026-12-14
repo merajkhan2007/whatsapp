@@ -1,21 +1,18 @@
 // ============================================================
 // Account role helpers — pure, unit-testable, no I/O.
 //
-// Mirrors the `account_role_enum` Postgres type from migration
-// 017_account_sharing.sql. The hierarchy is intentionally a flat
-// ordinal (owner=4 … viewer=1) — it matches the same CASE
-// expression the `is_account_member(account_id, min_role)` SQL
-// helper uses, so server-side TypeScript guards and database-side
-// RLS speak the same language.
-//
+// Primary CRM roles: owner > agent > viewer (with legacy `admin`
+// preserved in the Postgres enum solely for schema compatibility).
 // Predicates (`canManageMembers`, `canEditSettings`, …) are the
 // single source of truth for "what can this role do?" — both
-// API route guards and UI gates should call them rather than
-// open-coding their own role checks. That keeps role-policy
-// changes a one-file diff.
+// API route guards and UI gates call them rather than open-coding
+// role checks.
 // ============================================================
 
 export type AccountRole = "owner" | "admin" | "agent" | "viewer";
+
+/** The three active primary roles exposed in Team Management & RBAC. */
+export type PrimaryRole = "owner" | "agent" | "viewer";
 
 /** Ordered list of every valid role, lowest privilege first. */
 export const ACCOUNT_ROLES: readonly AccountRole[] = [
@@ -23,6 +20,12 @@ export const ACCOUNT_ROLES: readonly AccountRole[] = [
   "agent",
   "admin",
   "owner",
+] as const;
+
+/** Roles assignable when inviting or updating team members. */
+export const TEAM_ASSIGNABLE_ROLES: readonly ("agent" | "viewer")[] = [
+  "agent",
+  "viewer",
 ] as const;
 
 /**
@@ -43,8 +46,7 @@ export function roleRank(role: AccountRole): number {
 }
 
 /**
- * True iff `role` is at least as privileged as `min`. Use this
- * for any "user has at least admin" / "at least agent" checks.
+ * True iff `role` is at least as privileged as `min`.
  */
 export function hasMinRole(role: AccountRole, min: AccountRole): boolean {
   return roleRank(role) >= roleRank(min);
@@ -58,52 +60,99 @@ export function isAccountRole(value: unknown): value is AccountRole {
   );
 }
 
+/** True iff the role is assignable to a team member (`agent` or `viewer`). */
+export function isAssignableTeamRole(value: unknown): value is "agent" | "viewer" {
+  return value === "agent" || value === "viewer";
+}
+
 // ============================================================
 // Capability predicates
-//
-// Every UI gate and API route guard should call one of these
-// instead of comparing role strings inline. Adding a capability
-// = one new predicate here + one call site change per consumer.
 // ============================================================
 
-/** Owner / admin: invite, remove, change roles. */
+/** OWNER-only: invite, remove, deactivate, change roles, manage team. */
 export function canManageMembers(role: AccountRole): boolean {
-  return hasMinRole(role, "admin");
+  return role === "owner";
 }
 
 /**
- * Owner / admin: edit account-wide settings (WhatsApp config,
- * message templates, pipelines, tags, custom fields, account
- * name). Excludes per-user settings like avatar or own password.
+ * OWNER-only: access and edit all Settings sections (General, Team,
+ * OpenAI/AI, Knowledge Base, WhatsApp, API Keys, Webhooks, Security,
+ * Billing, Audit Logs, Database/Backup).
  */
 export function canEditSettings(role: AccountRole): boolean {
-  return hasMinRole(role, "admin");
+  return role === "owner";
+}
+
+/** OWNER-only: view audit logs, login history, and revoke member sessions. */
+export function canViewAuditLogs(role: AccountRole): boolean {
+  return role === "owner";
+}
+
+/** OWNER-only: assign or reassign conversations between team members. */
+export function canAssignConversations(role: AccountRole): boolean {
+  return role === "owner";
+}
+
+/** OWNER-only: delete contacts/leads, conversations, messages, or visits. */
+export function canDeleteRecords(role: AccountRole): boolean {
+  return role === "owner";
+}
+
+/** OWNER-only: export CRM data. */
+export function canExportData(role: AccountRole): boolean {
+  return role === "owner";
 }
 
 /**
- * Owner / admin / agent: write operational data — send messages,
- * create contacts, move deals, run broadcasts, edit automations.
- * Viewers are read-only.
+ * OWNER & AGENT: send/reply WhatsApp messages, take over AI conversations,
+ * update permitted leads/contacts, add internal notes, manage follow-ups,
+ * update school visit statuses. Viewers are read-only.
  */
 export function canSendMessages(role: AccountRole): boolean {
   return hasMinRole(role, "agent");
 }
 
-/**
- * Viewer: read-only across everything. Provided as a positive
- * predicate so UI gates read naturally (`if (canViewOnly(role))`
- * shows the "Read-only" tooltip without inverting `canSendMessages`).
- */
+/** OWNER & AGENT: take over or resume AI conversations. */
+export function canTakeOverAi(role: AccountRole): boolean {
+  return hasMinRole(role, "agent");
+}
+
+/** OWNER & AGENT: add/edit internal notes on permitted contacts. */
+export function canAddNotes(role: AccountRole): boolean {
+  return hasMinRole(role, "agent");
+}
+
+/** OWNER & AGENT: update permitted lead/contact details. */
+export function canEditLeads(role: AccountRole): boolean {
+  return hasMinRole(role, "agent");
+}
+
+/** OWNER & AGENT: manage deals / follow-ups. */
+export function canManageFollowUps(role: AccountRole): boolean {
+  return hasMinRole(role, "agent");
+}
+
+/** OWNER & AGENT: update permitted school visit statuses. */
+export function canUpdateSchoolVisits(role: AccountRole): boolean {
+  return hasMinRole(role, "agent");
+}
+
+/** OWNER & VIEWER: view reports and dashboard analytics. */
+export function canViewReports(role: AccountRole): boolean {
+  return role === "owner" || role === "viewer";
+}
+
+/** VIEWER: read-only across authorized resources. */
 export function canViewOnly(role: AccountRole): boolean {
   return role === "viewer";
 }
 
-/** Owner only: irreversible destructive operations. */
+/** OWNER-only: irreversible destructive account operations. */
 export function canDeleteAccount(role: AccountRole): boolean {
   return role === "owner";
 }
 
-/** Owner only: hand the account to another member. */
+/** OWNER-only: transfer account ownership. */
 export function canTransferOwnership(role: AccountRole): boolean {
   return role === "owner";
 }

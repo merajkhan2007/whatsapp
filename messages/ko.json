@@ -42,7 +42,13 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "assignedConversations": "할당된 대화",
+    "leads": "리드",
+    "followUps": "후속 조치",
+    "conversations": "대화",
+    "reports": "리포트",
+    "teamManagement": "팀 관리"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -60,7 +66,11 @@
     "defaultAvatar": "아바타",
     "menuProfile": "프로필",
     "menuSettings": "설정",
-    "menuSignOut": "로그아웃"
+    "menuSignOut": "로그아웃",
+    "leads": "리드",
+    "followUps": "후속 조치",
+    "reports": "리포트",
+    "team": "팀 관리"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"
@@ -2010,7 +2020,9 @@
       "deals": "딜 & 통화",
       "inbox": "인박스",
       "members": "팀원",
-      "api": "API 키"
+      "api": "API 키",
+      "webhooks": "웹훅",
+      "audit-logs": "감사 로그"
     },
     "groups": {
       "account": "계정",

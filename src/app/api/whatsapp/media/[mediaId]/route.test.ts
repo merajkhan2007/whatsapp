@@ -28,7 +28,12 @@ vi.mock('@/lib/supabase/server', () => ({
         select: () => chain,
         eq: () => chain,
         maybeSingle: async () => ({
-          data: table === 'profiles' && h.accountId ? { account_id: h.accountId } : null,
+          data:
+            table === 'profiles' && h.accountId
+              ? { account_id: h.accountId, account_role: 'agent' }
+              : table === 'accounts' && h.accountId
+                ? { id: h.accountId, name: 'Acme' }
+                : null,
         }),
         single: async () => ({
           data: table === 'whatsapp_config' ? { access_token: 'enc-token' } : null,

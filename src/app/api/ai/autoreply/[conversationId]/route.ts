@@ -1,5 +1,5 @@
 import { NextResponse } from 'next/server'
-import { requireRole, toErrorResponse } from '@/lib/auth/account'
+import { assertConversationAccess, requireRole, toErrorResponse } from '@/lib/auth/account'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { getT } from '@/lib/i18n/translate'
 
@@ -29,7 +29,8 @@ type Params = { params: Promise<{ conversationId: string }> }
  */
 export async function POST(request: Request, { params }: Params) {
   try {
-    const { supabase, accountId, userId } = await requireRole('agent')
+    const ctx = await requireRole('agent')
+    const { supabase, accountId, userId } = ctx
 
     // Reuse the send bucket: this is a cheap per-user inbox action and
     // toggling it in a tight loop has no legitimate use.
@@ -47,23 +48,8 @@ export async function POST(request: Request, { params }: Params) {
     const paused = body.paused as boolean
     const assignToMe = body.assign_to_me === true
 
-    // Confirm the conversation is in the caller's account before writing.
-    const { data: conv, error: convErr } = await supabase
-      .from('conversations')
-      .select('id')
-      .eq('id', conversationId)
-      .eq('account_id', accountId)
-      .maybeSingle()
-    if (convErr) {
-      console.error('[ai/autoreply] conversation lookup error:', convErr)
-      return NextResponse.json(
-        { error: t('common.failedToLoadConversation') },
-        { status: 500 },
-      )
-    }
-    if (!conv) {
-      return NextResponse.json({ error: t('common.conversationNotFound') }, { status: 404 })
-    }
+    // Confirm the conversation exists and caller is authorized (unassigned or assigned to them, or Owner).
+    await assertConversationAccess(ctx, conversationId)
 
     const update: Record<string, unknown> = { ai_autoreply_disabled: paused }
 

@@ -117,11 +117,45 @@ export async function GET(_request: Request, { params }: Params) {
  */
 export async function PATCH(request: Request, { params }: Params) {
   try {
-    const { accountId, userId } = await requireRole('agent');
+    const { supabase, accountId, userId, role } = await requireRole('agent');
     const limit = checkRateLimit(`school-visits:${userId}`, RATE_LIMITS.send);
     if (!limit.success) return rateLimitResponse(limit);
 
     const { id } = await params;
+
+    // Enforce visit-level RBAC before calling service-role helper:
+    // Agents can only update visits assigned to them or unassigned;
+    // assigning to another staff member is OWNER-only.
+    const { data: existingVisit, error: lookupErr } = await supabase
+      .from('school_visit_requests')
+      .select('id, assigned_staff_id')
+      .eq('id', id)
+      .eq('account_id', accountId)
+      .maybeSingle();
+
+    if (lookupErr) {
+      return NextResponse.json(
+        { error: 'Failed to load visit details' },
+        { status: 500 },
+      );
+    }
+    if (!existingVisit) {
+      return NextResponse.json(
+        { error: 'School visit request not found or access denied' },
+        { status: 403 },
+      );
+    }
+    if (
+      role === 'agent' &&
+      existingVisit.assigned_staff_id &&
+      existingVisit.assigned_staff_id !== userId
+    ) {
+      return NextResponse.json(
+        { error: 'This school visit is assigned to another staff member' },
+        { status: 403 },
+      );
+    }
+
     const body = (await request.json().catch(() => null)) as Record<
       string,
       unknown
@@ -138,6 +172,13 @@ export async function PATCH(request: Request, { params }: Params) {
       return NextResponse.json(
         { error: 'Unsupported school visit action' },
         { status: 400 },
+      );
+    }
+
+    if (action === 'assign' && role !== 'owner') {
+      return NextResponse.json(
+        { error: 'Only the workspace owner can assign school visits' },
+        { status: 403 },
       );
     }
 
@@ -195,7 +236,7 @@ export async function PATCH(request: Request, { params }: Params) {
  */
 export async function DELETE(_request: Request, { params }: Params) {
   try {
-    const { supabase, accountId } = await requireRole('admin');
+    const { supabase, accountId } = await requireRole('owner');
     const { id } = await params;
 
     const { error } = await supabase

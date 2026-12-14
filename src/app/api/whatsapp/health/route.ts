@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server'
 import { getCurrentAccount, toErrorResponse } from '@/lib/auth/account'
+import { safeAdminDb } from '@/lib/ai/admin-client'
 import { decrypt } from '@/lib/whatsapp/encryption'
 import { getPhoneNumberHealth } from '@/lib/whatsapp/meta-api'
 import {
@@ -23,12 +24,13 @@ const EMPTY: Omit<PhoneHealth, 'state'> = {
 
 export async function GET() {
   try {
-    const { supabase, accountId, userId } = await getCurrentAccount()
+    const { supabase, accountId, userId, role } = await getCurrentAccount()
 
     const limit = checkRateLimit(`whatsapp-health:${userId}`, RATE_LIMITS.whatsappHealth)
     if (!limit.success) return rateLimitResponse(limit)
 
-    const { data: config } = await supabase
+    const db = safeAdminDb(supabase)
+    const { data: config } = await db
       .from('whatsapp_config')
       .select('phone_number_id, access_token, status')
       .eq('account_id', accountId)
@@ -36,6 +38,12 @@ export async function GET() {
 
     if (!config || config.status !== 'connected' || !config.phone_number_id) {
       return reply({ state: 'disconnected', ...EMPTY })
+    }
+
+    // Non-owners only see whether the workspace line is connected so Inbox
+    // can warn if disconnected without exposing phone/tier/config metadata.
+    if (role !== 'owner') {
+      return reply({ state: 'connected', ...EMPTY })
     }
 
     try {

@@ -25,10 +25,13 @@ import { useCallback, useEffect, useState } from 'react';
 import { toast } from 'sonner';
 import {
   AlertTriangle,
+  KeyRound,
   Loader2,
   Mail,
   MailX,
   Plus,
+  ShieldBan,
+  ShieldCheck,
   Trash2,
   UsersRound,
 } from 'lucide-react';
@@ -82,20 +85,30 @@ interface Member {
   email: string | null;
   avatar_url: string | null;
   role: AccountRole;
+  is_active: boolean;
+  deactivated_at: string | null;
+  last_login_at: string | null;
   joined_at: string;
+}
+
+interface MemberActivity {
+  assignedConversations: number;
+  openConversations: number;
+  assignedVisits: number;
+  recentLoginCount: number;
 }
 
 interface Invitation {
   id: string;
   role: 'admin' | 'agent' | 'viewer';
+  invited_email?: string | null;
   label: string | null;
   created_at: string;
   expires_at: string;
 }
 
-// These roles are translated via `useTranslations("Settings.roles")` where they are used.
+// Team Management assigns Agent or Viewer roles.
 const EDITABLE_ROLES: { value: AccountRole }[] = [
-  { value: 'admin' },
   { value: 'agent' },
   { value: 'viewer' },
 ];
@@ -131,6 +144,7 @@ export function MembersTab() {
   const { getPresence, getRow, now } = usePresence();
 
   const [members, setMembers] = useState<Member[]>([]);
+  const [activityByUser, setActivityByUser] = useState<Record<string, MemberActivity>>({});
   const [invitations, setInvitations] = useState<Invitation[]>([]);
   const [loading, setLoading] = useState(true);
 
@@ -142,10 +156,13 @@ export function MembersTab() {
 
   const loadEverything = useCallback(async () => {
     try {
-      const [mres, ires] = await Promise.all([
+      const [mres, ires, ares] = await Promise.all([
         fetch('/api/account/members', { cache: 'no-store' }),
         canManageMembers
           ? fetch('/api/account/invitations', { cache: 'no-store' })
+          : Promise.resolve(null),
+        canManageMembers
+          ? fetch('/api/account/team-activity', { cache: 'no-store' })
           : Promise.resolve(null),
       ]);
 
@@ -156,6 +173,11 @@ export function MembersTab() {
       }
       const mdata = (await mres.json()) as { members: Member[] };
       setMembers(mdata.members);
+
+      if (ares?.ok) {
+        const adata = (await ares.json()) as { activity?: Record<string, MemberActivity> };
+        setActivityByUser(adata.activity ?? {});
+      }
 
       if (ires) {
         if (!ires.ok) {
@@ -254,6 +276,54 @@ export function MembersTab() {
     }
   }
 
+  async function handleToggleActive(member: Member) {
+    const nextActive = !member.is_active;
+    setPendingMemberAction(member.user_id);
+    try {
+      const res = await fetch(`/api/account/members/${member.user_id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ is_active: nextActive }),
+      });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}));
+        toast.error(payload.error || 'Failed to update account access');
+        return;
+      }
+      toast.success(
+        nextActive
+          ? `${member.full_name || 'User'} reactivated`
+          : `${member.full_name || 'User'} deactivated and signed out`,
+      );
+      await loadEverything();
+    } catch {
+      toast.error(t('networkError'));
+    } finally {
+      setPendingMemberAction(null);
+    }
+  }
+
+  async function handleRevokeSessions(member: Member) {
+    setPendingMemberAction(member.user_id);
+    try {
+      const res = await fetch(`/api/account/members/${member.user_id}`, {
+        method: 'PATCH',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ action: 'revoke_sessions' }),
+      });
+      if (!res.ok) {
+        const payload = await res.json().catch(() => ({}));
+        toast.error(payload.error || 'Failed to revoke sessions');
+        return;
+      }
+      toast.success(`Sessions revoked for ${member.full_name || 'member'}`);
+    } catch {
+      toast.error(t('networkError'));
+    } finally {
+      setPendingMemberAction(null);
+    }
+  }
+
   async function handleRevoke(invite: Invitation) {
     try {
       const res = await fetch(`/api/account/invitations/${invite.id}`, {
@@ -286,7 +356,7 @@ export function MembersTab() {
         title={t('title')}
         description={t('description')}
         action={
-          <RequireRole min="admin">
+          <RequireRole min="owner">
             <Button onClick={() => setInviteOpen(true)}>
               <Plus className="size-4" />
               {t('inviteMember')}
@@ -381,7 +451,7 @@ export function MembersTab() {
                     </Tooltip>
 
                     <div className="min-w-0 flex-1">
-                      <div className="flex items-center gap-2">
+                      <div className="flex flex-wrap items-center gap-2">
                         <span className="truncate text-sm font-medium text-foreground">
                           {member.full_name || t('unnamed')}
                         </span>
@@ -390,10 +460,25 @@ export function MembersTab() {
                             {t('you')}
                           </Badge>
                         )}
+                        {!member.is_active && (
+                          <Badge variant="outline" className="border-destructive/40 bg-destructive/10 text-destructive text-[10px] uppercase">
+                            Deactivated
+                          </Badge>
+                        )}
                       </div>
                       {member.email && (
                         <p className="truncate text-xs text-muted-foreground">
                           {member.email}
+                        </p>
+                      )}
+                      {canManageMembers && (
+                        <p className="mt-0.5 truncate text-[11px] text-muted-foreground">
+                          {member.last_login_at
+                            ? `Last login: ${new Date(member.last_login_at).toLocaleString()}`
+                            : 'Last login: Never'}
+                          {activityByUser[member.user_id]
+                            ? ` · ${activityByUser[member.user_id].openConversations} open chats · ${activityByUser[member.user_id].assignedVisits} visits`
+                            : ''}
                         </p>
                       )}
                     </div>
@@ -455,15 +540,62 @@ export function MembersTab() {
                         state with a darker shade on hover so the
                         affordance reads at-a-glance. */}
                     {canManageMembers && !isOwnerRow && !isSelf && (
-                      <Button
-                        variant="outline"
-                        size="sm"
-                        onClick={() => setRemovingMember(member)}
-                        disabled={isBusy}
-                        className="border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20 hover:border-red-500/60 hover:text-red-200"
-                      >
-                        <Trash2 className="size-4" />
-                      </Button>
+                      <>
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleToggleActive(member)}
+                                disabled={isBusy}
+                                title={member.is_active ? 'Deactivate access' : 'Reactivate access'}
+                                className={
+                                  member.is_active
+                                    ? 'border-amber-500/40 text-amber-500 hover:bg-amber-500/10'
+                                    : 'border-emerald-500/40 text-emerald-500 hover:bg-emerald-500/10'
+                                }
+                              />
+                            }
+                          >
+                            {member.is_active ? (
+                              <ShieldBan className="size-4" />
+                            ) : (
+                              <ShieldCheck className="size-4" />
+                            )}
+                          </TooltipTrigger>
+                          <TooltipContent>
+                            {member.is_active ? 'Deactivate user' : 'Reactivate user'}
+                          </TooltipContent>
+                        </Tooltip>
+
+                        <Tooltip>
+                          <TooltipTrigger
+                            render={
+                              <Button
+                                variant="outline"
+                                size="sm"
+                                onClick={() => handleRevokeSessions(member)}
+                                disabled={isBusy}
+                                title="Revoke active sessions"
+                              />
+                            }
+                          >
+                            <KeyRound className="size-4" />
+                          </TooltipTrigger>
+                          <TooltipContent>Revoke sessions</TooltipContent>
+                        </Tooltip>
+
+                        <Button
+                          variant="outline"
+                          size="sm"
+                          onClick={() => setRemovingMember(member)}
+                          disabled={isBusy}
+                          className="border-red-500/40 bg-red-500/10 text-red-300 hover:bg-red-500/20 hover:border-red-500/60 hover:text-red-200"
+                        >
+                          <Trash2 className="size-4" />
+                        </Button>
+                      </>
                     )}
                   </div>
                 </li>
@@ -473,8 +605,8 @@ export function MembersTab() {
         </CardContent>
       </Card>
 
-      {/* Pending invitations — admin+ only */}
-      <RequireRole min="admin">
+      {/* Pending invitations — OWNER only */}
+      <RequireRole min="owner">
         <div>
           <div className="mb-2 flex items-center gap-2">
             <UsersRound className="size-4 text-muted-foreground" />

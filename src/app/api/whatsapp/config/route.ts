@@ -1,5 +1,4 @@
 import { NextResponse } from 'next/server'
-import { createClient } from '@/lib/supabase/server'
 import { createClient as createAdminClient } from '@supabase/supabase-js'
 import {
   ForbiddenError,
@@ -7,6 +6,7 @@ import {
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { recordAuditLog } from '@/lib/auth/audit'
 import {
   getSubscribedApps,
   listWabaPhoneNumbers,
@@ -32,29 +32,6 @@ import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit
 import { getT } from '@/lib/i18n/translate'
 
 const t = getT('Api')
-
-/**
- * Resolve the caller's account_id from their profile. Inlined here
- * (rather than going through `@/lib/auth/account.getCurrentAccount`)
- * because the GET handler wants to return shaped 200s for every
- * non-auth failure mode, not throw — keeping the helper minimal lets
- * the existing response branches stay as-is.
- *
- * Returns null if the user has no profile or no account; callers
- * should treat that the same as "not connected".
- */
-async function resolveAccountId(
-  supabase: Awaited<ReturnType<typeof createClient>>,
-  userId: string,
-): Promise<string | null> {
-  const { data, error } = await supabase
-    .from('profiles')
-    .select('account_id')
-    .eq('user_id', userId)
-    .maybeSingle()
-  if (error || !data?.account_id) return null
-  return data.account_id as string
-}
 
 // Lazy-initialised service-role client. We need it to detect a
 // phone_number_id already claimed by a *different* user — under RLS,
@@ -108,28 +85,7 @@ function metaFailure(err: unknown, step: MetaConnectStep, ctx: MetaErrorContext)
  */
 export async function GET() {
   try {
-    const supabase = await createClient()
-
-    const {
-      data: { user },
-      error: authError,
-    } = await supabase.auth.getUser()
-
-    if (authError || !user) {
-      return NextResponse.json({ error: t('common.unauthorized') }, { status: 401 })
-    }
-
-    const accountId = await resolveAccountId(supabase, user.id)
-    if (!accountId) {
-      return NextResponse.json(
-        {
-          connected: false,
-          reason: 'no_account',
-          message: t('common.profileNotLinked'),
-        },
-        { status: 200 },
-      )
-    }
+    const { supabase, accountId } = await requireRole('owner')
 
     const { data: config, error: configError } = await supabase
       .from('whatsapp_config')
@@ -236,6 +192,9 @@ export async function GET() {
       waba_subscription: wabaSubscription,
     })
   } catch (error) {
+    if (error instanceof UnauthorizedError || error instanceof ForbiddenError) {
+      return toErrorResponse(error)
+    }
     console.error('Error in WhatsApp config GET:', error)
     return NextResponse.json(
       { connected: false, reason: 'unknown', message: t('common.internalServerError') },
@@ -257,7 +216,7 @@ export async function GET() {
  */
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId, role } = await requireRole('owner')
 
     const limit = checkRateLimit(`whatsapp-admin:${userId}`, RATE_LIMITS.whatsappAdmin)
     if (!limit.success) return rateLimitResponse(limit)
@@ -559,6 +518,17 @@ export async function POST(request: Request) {
       })
     }
 
+    await recordAuditLog({
+      accountId,
+      actorUserId: userId,
+      actorRole: role,
+      action: 'integration.whatsapp_updated',
+      resourceType: 'whatsapp_config',
+      resourceId: accountId,
+      metadata: { phone_number_id, waba_id: waba_id ?? null, registered: registeredAt != null },
+      request,
+    })
+
     return NextResponse.json({
       success: true,
       saved: true,
@@ -580,15 +550,15 @@ export async function POST(request: Request) {
 }
 
 /**
- * DELETE /api/whatsapp/config
+ * DELETE /api/whatsapp/config (owner)
  *
  * Removes the authenticated user's WhatsApp configuration row.
  * Used by the "Reset Configuration" button to recover from a corrupted
  * encrypted token (mismatched ENCRYPTION_KEY across environments).
  */
-export async function DELETE() {
+export async function DELETE(request?: Request) {
   try {
-    const { supabase, accountId } = await requireRole('admin')
+    const { supabase, accountId, userId, role } = await requireRole('owner')
 
     const { error: deleteError } = await supabase
       .from('whatsapp_config')
@@ -602,6 +572,17 @@ export async function DELETE() {
         { status: 500 }
       )
     }
+
+    await recordAuditLog({
+      accountId,
+      actorUserId: userId,
+      actorRole: role,
+      action: 'integration.whatsapp_updated',
+      resourceType: 'whatsapp_config',
+      resourceId: accountId,
+      metadata: { deleted: true },
+      request,
+    })
 
     return NextResponse.json({ success: true })
   } catch (error) {

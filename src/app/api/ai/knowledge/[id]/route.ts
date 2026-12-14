@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import {
-  getCurrentAccount,
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { recordAuditLog } from '@/lib/auth/audit'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { loadEmbeddingsKey } from '@/lib/ai/config'
 import { ingestDocument, type IngestResult } from '@/lib/ai/knowledge'
@@ -19,7 +19,7 @@ type Params = { params: Promise<{ id: string }> }
  */
 export async function GET(_request: Request, { params }: Params) {
   try {
-    const { supabase, accountId } = await getCurrentAccount()
+    const { supabase, accountId } = await requireRole('owner')
     const { id } = await params
     const { data, error } = await supabase
       .from('ai_knowledge_documents')
@@ -44,7 +44,7 @@ export async function GET(_request: Request, { params }: Params) {
  */
 export async function PATCH(request: Request, { params }: Params) {
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId, role } = await requireRole('owner')
     const limit = checkRateLimit(`ai-kb:${userId}`, RATE_LIMITS.adminAction)
     if (!limit.success) return rateLimitResponse(limit)
 
@@ -119,6 +119,17 @@ export async function PATCH(request: Request, { params }: Params) {
       }
     }
 
+    await recordAuditLog({
+      accountId,
+      actorUserId: userId,
+      actorRole: role,
+      action: 'integration.knowledge_updated',
+      resourceType: 'ai_knowledge_document',
+      resourceId: id,
+      metadata: { operation: 'update', title },
+      request,
+    })
+
     return NextResponse.json({ success: true })
   } catch (err) {
     return toErrorResponse(err)
@@ -126,11 +137,11 @@ export async function PATCH(request: Request, { params }: Params) {
 }
 
 /**
- * DELETE /api/ai/knowledge/[id]  (admin+) — chunks cascade.
+ * DELETE /api/ai/knowledge/[id]  (owner) — chunks cascade.
  */
-export async function DELETE(_request: Request, { params }: Params) {
+export async function DELETE(request: Request | undefined, { params }: Params) {
   try {
-    const { supabase, accountId } = await requireRole('admin')
+    const { supabase, accountId, userId, role } = await requireRole('owner')
     const { id } = await params
     const { error } = await supabase
       .from('ai_knowledge_documents')
@@ -141,6 +152,16 @@ export async function DELETE(_request: Request, { params }: Params) {
       console.error('[ai/knowledge/[id] DELETE] error:', error)
       return NextResponse.json({ error: t('ai.knowledge.deleteDocFailed') }, { status: 500 })
     }
+    await recordAuditLog({
+      accountId,
+      actorUserId: userId,
+      actorRole: role,
+      action: 'integration.knowledge_updated',
+      resourceType: 'ai_knowledge_document',
+      resourceId: id,
+      metadata: { operation: 'delete' },
+      request,
+    })
     return NextResponse.json({ success: true })
   } catch (err) {
     return toErrorResponse(err)

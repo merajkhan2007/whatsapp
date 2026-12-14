@@ -18,6 +18,7 @@ import {
   getCurrentAccount,
   toErrorResponse,
 } from "@/lib/auth/account";
+import { recordAuditLog } from "@/lib/auth/audit";
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -43,7 +44,7 @@ const MAX_NAME_LEN = 80;
 
 export async function PATCH(request: Request) {
   try {
-    const ctx = await requireRole("admin");
+    const ctx = await requireRole("owner");
 
     // Per-user limit on admin-class mutations. Bounds accidental
     // abuse (script run in a loop) and a compromised admin session
@@ -98,6 +99,19 @@ export async function PATCH(request: Request) {
         { status: 500 },
       );
     }
+
+    await recordAuditLog({
+      accountId: ctx.accountId,
+      actorUserId: ctx.userId,
+      actorRole: ctx.role,
+      action: "settings.updated",
+      resourceType: "account",
+      resourceId: ctx.accountId,
+      metadata: { name },
+      request,
+    });
+
+    return NextResponse.json({ account: data });
 
     return NextResponse.json({ account: data });
   } catch (err) {

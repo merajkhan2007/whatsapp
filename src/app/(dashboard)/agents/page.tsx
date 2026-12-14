@@ -10,6 +10,7 @@ import { AiCrmAssistant } from '@/components/agents/ai-crm-assistant';
 import { AiGrowthTools } from '@/components/agents/ai-growth-tools';
 import { AiUsageCard } from '@/components/agents/ai-usage';
 import { AiConfig } from '@/components/settings/ai-config';
+import { OwnerOnlyGate } from '@/components/auth/owner-only-gate';
 import { useAuth } from '@/hooks/use-auth';
 import { canEditSettings } from '@/lib/auth/roles';
 
@@ -42,7 +43,8 @@ export default function AgentsPage() {
   }, []);
 
   return (
-    <div>
+    <OwnerOnlyGate>
+      <div>
       <div className="flex items-center gap-2">
         <Bot className="h-6 w-6 text-primary" />
         <h1 className="text-2xl font-bold tracking-tight text-foreground">
@@ -109,6 +111,7 @@ export default function AgentsPage() {
           )}
         </Tabs>
       )}
-    </div>
+      </div>
+    </OwnerOnlyGate>
   );
 }

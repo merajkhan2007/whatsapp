@@ -12,7 +12,7 @@ function makeSupabaseMock() {
     const result = () => {
       switch (table) {
         case 'profiles':
-          return { data: { account_id: 'acct-1', account_role: 'admin' }, error: null }
+          return { data: { account_id: 'acct-1', account_role: 'owner' }, error: null }
         case 'accounts':
           return { data: { id: 'acct-1', name: 'Acme' }, error: null }
         case 'whatsapp_config':

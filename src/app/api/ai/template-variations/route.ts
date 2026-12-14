@@ -2,6 +2,7 @@ import { NextResponse } from 'next/server';
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit';
 import { loadAiConfig } from '@/lib/ai/config';
+import { safeAdminDb } from '@/lib/ai/admin-client';
 import {
   generateCampaignVariations,
   type CampaignCategory,
@@ -49,7 +50,7 @@ export async function POST(request: Request) {
     const audienceNote =
       typeof body?.audience_note === 'string' ? body.audience_note.trim().slice(0, 300) : undefined;
 
-    const config = await loadAiConfig(supabase, accountId, {
+    const config = await loadAiConfig(safeAdminDb(supabase), accountId, {
       requireActive: false,
     }).catch((err) => {
       console.error('[ai/template-variations] loadAiConfig error:', err);

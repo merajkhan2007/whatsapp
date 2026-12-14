@@ -1,9 +1,9 @@
 import { NextResponse } from 'next/server'
 import {
-  getCurrentAccount,
   requireRole,
   toErrorResponse,
 } from '@/lib/auth/account'
+import { recordAuditLog } from '@/lib/auth/audit'
 import { checkRateLimit, rateLimitResponse, RATE_LIMITS } from '@/lib/rate-limit'
 import { encrypt, decrypt } from '@/lib/whatsapp/encryption'
 import { validateAiCredentials } from '@/lib/ai/validate'
@@ -20,15 +20,11 @@ function bad(message: string) {
 }
 
 /**
- * GET /api/ai/config
- *
- * Any member may read the config so the inbox/settings can reflect
- * whether AI is set up. The encrypted key is NEVER returned — only a
- * `has_key` flag; the settings form shows a masked placeholder.
+ * GET /api/ai/config (OWNER-only)
  */
 export async function GET() {
   try {
-    const { supabase, accountId } = await getCurrentAccount()
+    const { supabase, accountId } = await requireRole('owner')
 
     const { data, error } = await supabase
       .from('ai_configs')
@@ -74,7 +70,7 @@ export async function GET() {
  */
 export async function POST(request: Request) {
   try {
-    const { supabase, accountId, userId } = await requireRole('admin')
+    const { supabase, accountId, userId, role } = await requireRole('owner')
 
     const limit = checkRateLimit(`ai-config:${userId}`, RATE_LIMITS.adminAction)
     if (!limit.success) return rateLimitResponse(limit)
@@ -272,6 +268,17 @@ export async function POST(request: Request) {
       }
     }
 
+    await recordAuditLog({
+      accountId,
+      actorUserId: userId,
+      actorRole: role,
+      action: 'integration.ai_updated',
+      resourceType: 'ai_config',
+      resourceId: accountId,
+      metadata: { provider, model, is_active: isActive, auto_reply_enabled: autoReplyEnabled },
+      request,
+    })
+
     return NextResponse.json({ success: true })
   } catch (err) {
     return toErrorResponse(err)
@@ -279,14 +286,14 @@ export async function POST(request: Request) {
 }
 
 /**
- * DELETE /api/ai/config  (admin+)
+ * DELETE /api/ai/config  (owner)
  *
  * Removes the account's AI config (turns everything off and forgets the
  * key). Also used to recover from a corrupted encrypted key.
  */
-export async function DELETE() {
+export async function DELETE(request?: Request) {
   try {
-    const { supabase, accountId } = await requireRole('admin')
+    const { supabase, accountId, userId, role } = await requireRole('owner')
     const { error } = await supabase
       .from('ai_configs')
       .delete()
@@ -298,6 +305,16 @@ export async function DELETE() {
         { status: 500 },
       )
     }
+    await recordAuditLog({
+      accountId,
+      actorUserId: userId,
+      actorRole: role,
+      action: 'integration.ai_updated',
+      resourceType: 'ai_config',
+      resourceId: accountId,
+      metadata: { deleted: true },
+      request,
+    })
     return NextResponse.json({ success: true })
   } catch (err) {
     return toErrorResponse(err)

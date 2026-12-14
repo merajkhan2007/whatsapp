@@ -1,5 +1,6 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 
+let callerRole = 'owner'
 let storedConfig: Record<string, unknown> | null = null
 const getPhoneNumberHealth = vi.fn()
 
@@ -10,7 +11,7 @@ vi.mock('@/lib/auth/account', async () => {
     getCurrentAccount: vi.fn(async () => ({
       userId: 'user-1',
       accountId: 'acct-1',
-      role: 'viewer',
+      role: callerRole,
       account: { id: 'acct-1', name: 'Acme' },
       supabase: {
         from: () => {
@@ -33,6 +34,7 @@ vi.mock('@/lib/whatsapp/meta-api', () => ({
 import { GET } from './route'
 
 beforeEach(() => {
+  callerRole = 'owner'
   storedConfig = null
   getPhoneNumberHealth.mockReset()
 })
@@ -70,5 +72,18 @@ describe('GET /api/whatsapp/health', () => {
     const res = await GET()
     expect(res.status).toBe(200)
     expect(await res.json()).toMatchObject({ state: 'unavailable' })
+  })
+
+  it('omits phone metadata for non-owners while reporting connection state', async () => {
+    callerRole = 'viewer'
+    storedConfig = { phone_number_id: 'pn-1', access_token: 'enc', status: 'connected' }
+    const res = await GET()
+    expect(getPhoneNumberHealth).not.toHaveBeenCalled()
+    expect(await res.json()).toEqual({
+      state: 'connected',
+      displayPhoneNumber: null,
+      quality: 'UNKNOWN',
+      limit: null,
+    })
   })
 })

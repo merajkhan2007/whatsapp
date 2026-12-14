@@ -213,7 +213,9 @@ export function MessageThread({
   const tGate = useTranslations("GatedButton");
 
   const { user } = useAuth();
-  const canDelete = useCan("send-messages");
+  const canDelete = useCan("delete-records");
+  const canAssign = useCan("assign-conversations");
+  const canChangeStatus = useCan("send-messages");
   const { getPresence, getRow, now } = usePresence();
   const [loading, setLoading] = useState(false);
   const [deleteMsgTarget, setDeleteMsgTarget] = useState<Message | null>(null);
@@ -969,23 +971,24 @@ export function MessageThread({
     async (agentId: string | null) => {
       if (!conversation) return;
 
-      const supabase = createClient();
-      const { data, error } = await supabase
-        .from("conversations")
-        .update({ assigned_agent_id: agentId })
-        .eq("id", conversation.id)
-        .select("assigned_agent_id")
-        .single();
+      const res = await fetch(`/api/conversations/${conversation.id}/assign`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ assigned_agent_id: agentId }),
+      });
 
-      if (error) {
-        console.error("Failed to update assignment:", error);
-        toast.error(t("assignmentUpdateFailed"));
+      if (!res.ok) {
+        const errPayload = await res.json().catch(() => ({}));
+        toast.error(errPayload.error || t("assignmentUpdateFailed"));
         return;
       }
 
+      const payload = (await res.json()) as {
+        assigned_agent_id: string | null;
+      };
       const { assignedAgentId, rejected } = resolveAssignmentResult(
         agentId,
-        data?.assigned_agent_id,
+        payload?.assigned_agent_id,
       );
       if (rejected) {
         toast.error(t("assigneeNoLongerMember"));
@@ -1041,25 +1044,11 @@ export function MessageThread({
     if (!conversation) return;
     setDeleting(true);
 
-    const supabase = createClient();
-    const { error: dealErr } = await supabase
-      .from("deals")
-      .update({ conversation_id: null })
-      .eq("conversation_id", conversation.id);
+    const res = await fetch(`/api/conversations/${conversation.id}`, {
+      method: "DELETE",
+    });
 
-    if (dealErr) {
-      toast.error(t("deleteConversationFailed"));
-      setDeleting(false);
-      setDeleteConvOpen(false);
-      return;
-    }
-
-    const { error } = await supabase
-      .from("conversations")
-      .delete()
-      .eq("id", conversation.id);
-
-    if (error) {
+    if (!res.ok) {
       toast.error(t("deleteConversationFailed"));
     } else {
       onDeleteConversation?.(conversation.id);
@@ -1199,32 +1188,44 @@ export function MessageThread({
             </button>
           )}
 
-          {/* Status dropdown */}
-          <DropdownMenu>
-            <DropdownMenuTrigger className={cn(
-                  "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
-                  currentStatus?.color ?? "text-muted-foreground"
-                )}>
-                {currentStatus ? t(`status${currentStatus.label}`) : t("status")}
-                <ChevronDown className="h-3 w-3" />
-            </DropdownMenuTrigger>
-            <DropdownMenuContent
-              align="end"
-              className="border-border bg-popover"
+          {/* Status dropdown (editable by Agent+, read-only badge for Viewer) */}
+          {canChangeStatus ? (
+            <DropdownMenu>
+              <DropdownMenuTrigger className={cn(
+                    "inline-flex items-center justify-center h-7 gap-1 px-2 text-xs rounded-md hover:bg-muted",
+                    currentStatus?.color ?? "text-muted-foreground"
+                  )}>
+                  {currentStatus ? t(`status${currentStatus.label}`) : t("status")}
+                  <ChevronDown className="h-3 w-3" />
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="end"
+                className="border-border bg-popover"
+              >
+                {STATUS_OPTIONS.map((opt) => (
+                  <DropdownMenuItem
+                    key={opt.value}
+                    onClick={() => handleStatusChange(opt.value)}
+                    className={cn("text-sm", opt.color)}
+                  >
+                    {t(`status${opt.label}`)}
+                  </DropdownMenuItem>
+                ))}
+              </DropdownMenuContent>
+            </DropdownMenu>
+          ) : (
+            <span
+              className={cn(
+                "inline-flex h-7 items-center px-2 text-xs font-medium",
+                currentStatus?.color ?? "text-muted-foreground",
+              )}
             >
-              {STATUS_OPTIONS.map((opt) => (
-                <DropdownMenuItem
-                  key={opt.value}
-                  onClick={() => handleStatusChange(opt.value)}
-                  className={cn("text-sm", opt.color)}
-                >
-                  {t(`status${opt.label}`)}
-                </DropdownMenuItem>
-              ))}
-            </DropdownMenuContent>
-          </DropdownMenu>
+              {currentStatus ? t(`status${currentStatus.label}`) : t("status")}
+            </span>
+          )}
 
-          {/* Assign dropdown */}
+          {/* Assign dropdown — OWNER only */}
+          {canAssign && (
           <DropdownMenu>
             <DropdownMenuTrigger
               className={cn(
@@ -1288,8 +1289,9 @@ export function MessageThread({
               )}
             </DropdownMenuContent>
           </DropdownMenu>
+          )}
 
-          {onDeleteConversation && (
+          {onDeleteConversation && canDelete && (
             <GatedButton
               variant="ghost"
               size="icon-sm"

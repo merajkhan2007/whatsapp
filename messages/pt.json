@@ -42,7 +42,13 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "assignedConversations": "Conversas atribuídas",
+    "leads": "Leads",
+    "followUps": "Acompanhamentos",
+    "conversations": "Conversas",
+    "reports": "Relatórios",
+    "teamManagement": "Gestão de equipe"
   },
   "Header": {
     "dashboard": "Painel",
@@ -60,7 +66,11 @@
     "defaultAvatar": "Avatar",
     "menuProfile": "Perfil",
     "menuSettings": "Configurações",
-    "menuSignOut": "Sair"
+    "menuSignOut": "Sair",
+    "leads": "Leads",
+    "followUps": "Acompanhamentos",
+    "reports": "Relatórios",
+    "team": "Gestão de equipe"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"
@@ -2010,7 +2020,9 @@
       "deals": "Negócios e moeda",
       "inbox": "Caixa de entrada",
       "members": "Membros da equipe",
-      "api": "Chaves de API"
+      "api": "Chaves de API",
+      "webhooks": "Webhooks",
+      "audit-logs": "Logs de auditoria"
     },
     "groups": {
       "account": "Conta",

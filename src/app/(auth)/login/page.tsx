@@ -46,7 +46,11 @@ function LoginPageInner() {
       ? t("linkExpired")
       : linkError === "link_invalid"
         ? t("linkInvalid")
-        : null;
+        : linkError === "deactivated"
+          ? "Your account has been deactivated. Contact the workspace owner."
+          : linkError === "session_revoked"
+            ? "Your session was revoked. Please sign in again."
+            : null;
 
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
@@ -70,17 +74,48 @@ function LoginPageInner() {
       return;
     }
 
-    // Full-page navigation (not router.push) so the browser issues a
-    // fresh top-level request that carries the just-written Supabase
-    // auth cookies to the middleware gating /dashboard. A soft
-    // client-side navigation can reach the protected route before the
-    // server observes the new session, so the middleware bounces it
-    // back to /login — which looks like the page "just refreshing"
-    // instead of signing in (issue #365). Mirrors the deliberate full
-    // reload the invite-accept flow already uses in join/[token].
-    const destination = inviteToken
+    try {
+      const evRes = await fetch("/api/auth/event", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ event: "login" }),
+      });
+      if (evRes.status === 403) {
+        const payload = (await evRes.json().catch(() => ({}))) as {
+          error?: string;
+        };
+        await supabase.auth.signOut();
+        setError(
+          payload.error ||
+            "Your account has been deactivated. Contact the workspace owner.",
+        );
+        setLoading(false);
+        return;
+      }
+    } catch {
+      // Best-effort telemetry; account status is still enforced server-side.
+    }
+
+    let destination = inviteToken
       ? `/join/${encodeURIComponent(inviteToken)}`
       : "/dashboard";
+
+    if (!inviteToken) {
+      try {
+        const acctRes = await fetch("/api/account", { cache: "no-store" });
+        if (acctRes.ok) {
+          const acctData = (await acctRes.json().catch(() => ({}))) as {
+            role?: string;
+          };
+          if (acctData.role === "agent") {
+            destination = "/inbox";
+          }
+        }
+      } catch {
+        // Fallback to /dashboard; middleware redirects if needed.
+      }
+    }
+
     window.location.href = destination;
   };
 

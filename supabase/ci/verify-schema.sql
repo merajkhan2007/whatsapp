@@ -163,6 +163,18 @@ BEGIN
     RAISE EXCEPTION 'anon can execute dashboard_overview — migration 059 grants are wrong';
   END IF;
 
+  -- 063 RBAC & security tables and functions.
+  IF to_regclass('public.audit_logs') IS NULL
+     OR to_regclass('public.login_history') IS NULL
+     OR to_regclass('public.conversation_assignments') IS NULL
+     OR to_regclass('public.role_permissions') IS NULL THEN
+    RAISE EXCEPTION 'RBAC security tables are missing — migration 063 did not apply';
+  END IF;
+  IF to_regprocedure('public.set_member_active_status(uuid,boolean)') IS NULL
+     OR to_regprocedure('public.revoke_member_sessions(uuid)') IS NULL THEN
+    RAISE EXCEPTION 'RBAC member security RPCs are missing — migration 063 did not apply';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;

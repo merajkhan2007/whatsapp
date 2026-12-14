@@ -45,6 +45,10 @@ export interface Profile {
    * `@/lib/auth/roles` rather than comparing this string directly.
    */
   account_role?: AccountRole;
+  is_active?: boolean;
+  deactivated_at?: string | null;
+  last_login_at?: string | null;
+  session_revoked_at?: string | null;
   created_at: string;
 }
 
@@ -74,7 +78,34 @@ export interface AccountMember {
   email: string | null;
   avatar_url: string | null;
   role: AccountRole;
+  is_active: boolean;
+  deactivated_at: string | null;
+  last_login_at: string | null;
   joined_at: string;
+}
+
+export interface AuditLogEntry {
+  id: string;
+  account_id: string;
+  actor_user_id: string | null;
+  actor_role: string | null;
+  action: string;
+  resource_type: string;
+  resource_id: string | null;
+  metadata: Record<string, unknown>;
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
+}
+
+export interface LoginHistoryEntry {
+  id: string;
+  account_id: string;
+  user_id: string;
+  event_type: 'login' | 'logout' | 'session_revoked' | 'login_blocked_deactivated';
+  ip_address: string | null;
+  user_agent: string | null;
+  created_at: string;
 }
 
 /**
@@ -88,6 +119,7 @@ export interface AccountInvitation {
   account_id: string;
   /** Roles offered via invite — owner is never offered. */
   role: Exclude<AccountRole, "owner">;
+  invited_email?: string | null;
   created_by_user_id: string | null;
   label: string | null;
   created_at: string;

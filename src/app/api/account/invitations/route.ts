@@ -20,13 +20,14 @@
 import { NextResponse } from "next/server";
 
 import { requireRole, toErrorResponse } from "@/lib/auth/account";
+import { recordAuditLog } from "@/lib/auth/audit";
 import {
   clampExpiryDays,
   generateInviteToken,
   inviteExpiresAt,
   inviteUrl,
 } from "@/lib/auth/invitations";
-import { isAccountRole } from "@/lib/auth/roles";
+import { isAssignableTeamRole } from "@/lib/auth/roles";
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -141,12 +142,12 @@ const MAX_LABEL_LEN = 80;
 
 export async function GET() {
   try {
-    const ctx = await requireRole("admin");
+    const ctx = await requireRole("owner");
 
     const { data, error } = await ctx.supabase
       .from("account_invitations")
       .select(
-        "id, role, label, created_by_user_id, created_at, expires_at, accepted_at, accepted_by_user_id",
+        "id, role, invited_email, label, created_by_user_id, created_at, expires_at, accepted_at, accepted_by_user_id",
       )
       .eq("account_id", ctx.accountId)
       .is("accepted_at", null)
@@ -169,12 +170,8 @@ export async function GET() {
 
 export async function POST(request: Request) {
   try {
-    const ctx = await requireRole("admin");
+    const ctx = await requireRole("owner");
 
-    // 30/min per user. The Members tab is a clicks-only UI so any
-    // legitimate admin is far below this; the cap exists to keep
-    // a script run in a loop or a compromised admin session from
-    // flooding `account_invitations` with rows.
     const limit = checkRateLimit(
       `admin:inviteCreate:${ctx.userId}`,
       RATE_LIMITS.adminAction,
@@ -182,18 +179,27 @@ export async function POST(request: Request) {
     if (!limit.success) return rateLimitResponse(limit);
 
     const body = (await request.json().catch(() => null)) as
-      | { role?: unknown; expiresInDays?: unknown; label?: unknown }
+      | { role?: unknown; expiresInDays?: unknown; label?: unknown; email?: unknown }
       | null;
 
     const role = body?.role;
-    if (!isAccountRole(role) || role === "owner") {
-      // The DB CHECK already rejects 'owner', but failing fast
-      // here gives a clearer 400 than the eventual constraint
-      // violation surfaced as a 500.
+    if (!isAssignableTeamRole(role)) {
       return NextResponse.json(
         { error: t('account.invitations.roleInvalid') },
         { status: 400 },
       );
+    }
+
+    let invitedEmail: string | null = null;
+    if (typeof body?.email === "string" && body.email.trim() !== "") {
+      const trimmedEmail = body.email.trim().toLowerCase();
+      if (!/^[^\s@]+@[^\s@]+\.[^\s@]+$/.test(trimmedEmail)) {
+        return NextResponse.json(
+          { error: "Please enter a valid email address" },
+          { status: 400 },
+        );
+      }
+      invitedEmail = trimmedEmail;
     }
 
     const expiresInDaysRaw = body?.expiresInDays;
@@ -225,11 +231,12 @@ export async function POST(request: Request) {
         account_id: ctx.accountId,
         token_hash: hash,
         role,
+        invited_email: invitedEmail,
         created_by_user_id: ctx.userId,
         label,
         expires_at: expiresAt.toISOString(),
       })
-      .select("id, role, label, expires_at, created_at")
+      .select("id, role, invited_email, label, expires_at, created_at")
       .single();
 
     if (error || !data) {
@@ -239,6 +246,17 @@ export async function POST(request: Request) {
         { status: 500 },
       );
     }
+
+    await recordAuditLog({
+      accountId: ctx.accountId,
+      actorUserId: ctx.userId,
+      actorRole: ctx.role,
+      action: "team.invitation_created",
+      resourceType: "invitation",
+      resourceId: data.id,
+      metadata: { role, invited_email: invitedEmail, expires_in_days: expiryDays },
+      request,
+    });
 
     return NextResponse.json(
       {

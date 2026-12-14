@@ -15,6 +15,7 @@
 import { NextResponse } from 'next/server';
 
 import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { recordAuditLog } from '@/lib/auth/audit';
 import {
   checkRateLimit,
   rateLimitResponse,
@@ -25,11 +26,11 @@ import { getT } from '@/lib/i18n/translate';
 const t = getT('Api');
 
 export async function DELETE(
-  _request: Request,
+  request: Request,
   { params }: { params: Promise<{ id: string }> }
 ) {
   try {
-    const ctx = await requireRole('admin');
+    const ctx = await requireRole('owner');
 
     const limit = checkRateLimit(
       `admin:apiKeyRevoke:${ctx.userId}`,
@@ -66,6 +67,16 @@ export async function DELETE(
         { status: 404 }
       );
     }
+
+    await recordAuditLog({
+      accountId: ctx.accountId,
+      actorUserId: ctx.userId,
+      actorRole: ctx.role,
+      action: 'api_key.revoked',
+      resourceType: 'api_key',
+      resourceId: id,
+      request,
+    });
 
     return NextResponse.json({ success: true });
   } catch (err) {

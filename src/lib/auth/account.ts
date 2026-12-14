@@ -1,28 +1,7 @@
 // ============================================================
 // Server-side account context — for API routes and server
 // components. Reads the caller's profile + account in one round
-// trip and verifies role on demand.
-//
-// IMPORTANT: this module is server-only. It imports the Supabase
-// SSR client (`@/lib/supabase/server`), which reads `next/headers`
-// cookies. Importing it from a client component will fail at
-// build time with the standard Next.js "You're importing a
-// component that needs `next/headers`" error — that's the
-// boundary check; we don't need the `server-only` package.
-//
-// Calling convention
-// ------------------
-// API routes don't need to redo `supabase.auth.getUser()` — they
-// receive a fully-loaded context from `requireRole`:
-//
-//   try {
-//     const ctx = await requireRole("admin");
-//     // ctx.supabase — the SSR client (RLS scoped to this user)
-//     // ctx.userId  — auth.uid()
-//     // ctx.accountId / ctx.role / ctx.account
-//   } catch (err) {
-//     return errorResponse(err); // see toErrorResponse() below
-//   }
+// trip and verifies active status, session revocation & role.
 // ============================================================
 
 import { NextResponse } from "next/server";
@@ -33,13 +12,6 @@ import { hasMinRole, isAccountRole, type AccountRole } from "./roles";
 import { getT } from "@/lib/i18n/translate";
 
 const t = getT("LibErrors.auth");
-
-// ------------------------------------------------------------
-// Errors
-//
-// Custom classes so API routes can map a single `catch` to the
-// right HTTP status without sprinkling 401/403 strings everywhere.
-// ------------------------------------------------------------
 
 export class UnauthorizedError extends Error {
   readonly status = 401 as const;
@@ -57,18 +29,6 @@ export class ForbiddenError extends Error {
   }
 }
 
-/**
- * Convert one of the typed errors above (or anything else) into a
- * `NextResponse`. Routes can do:
- *
- *   } catch (err) {
- *     return toErrorResponse(err);
- *   }
- *
- * Unknown errors collapse to 500 with the generic message — we
- * never leak `err.message` for non-classified errors to keep
- * server internals out of the wire.
- */
 export function toErrorResponse(err: unknown): NextResponse {
   if (err instanceof UnauthorizedError || err instanceof ForbiddenError) {
     return NextResponse.json({ error: err.message }, { status: err.status });
@@ -76,10 +36,6 @@ export function toErrorResponse(err: unknown): NextResponse {
   console.error("[toErrorResponse] uncategorized error:", err);
   return NextResponse.json({ error: t("internal") }, { status: 500 });
 }
-
-// ------------------------------------------------------------
-// Account context
-// ------------------------------------------------------------
 
 export interface AccountContext {
   /** Supabase SSR client, RLS scoped to the calling user. */
@@ -90,21 +46,37 @@ export interface AccountContext {
   accountId: string;
   /** Caller's role within their account. */
   role: AccountRole;
+  /** Whether the caller's account profile is active. */
+  isActive: boolean;
   /** Lightweight account meta — id + name. */
   account: { id: string; name: string };
 }
 
 /**
- * Resolve the caller's user + account + role in one round trip.
+ * Decode the `iat` (issued-at, seconds) claim from an already-verified JWT
+ * access token. Returns null when unavailable or malformed.
+ */
+export function extractJwtIssuedAtMs(accessToken: string | null | undefined): number | null {
+  if (!accessToken || typeof accessToken !== "string") return null;
+  const parts = accessToken.split(".");
+  if (parts.length !== 3) return null;
+  try {
+    const payload = JSON.parse(
+      Buffer.from(parts[1], "base64url").toString("utf8"),
+    ) as { iat?: unknown };
+    return typeof payload.iat === "number" && Number.isFinite(payload.iat)
+      ? payload.iat * 1000
+      : null;
+  } catch {
+    return null;
+  }
+}
+
+/**
+ * Resolve the caller's user + account + role + active status.
  *
- * Throws `UnauthorizedError` if there's no Supabase session.
- * Throws `ForbiddenError` if the profile is missing account
- * fields (shouldn't happen post-017 migration; defensive guard
- * against profile rows that pre-date the backfill or were
- * inserted by hand).
- *
- * Use `requireRole(min)` instead when the route also needs a
- * minimum-role check — it's a thin wrapper over this.
+ * Throws `UnauthorizedError` if there's no valid/non-revoked session.
+ * Throws `ForbiddenError` if the user is deactivated or not linked.
  */
 export async function getCurrentAccount(): Promise<AccountContext> {
   const supabase = await createClient();
@@ -119,7 +91,7 @@ export async function getCurrentAccount(): Promise<AccountContext> {
 
   const { data, error } = await supabase
     .from("profiles")
-    .select("account_id, account_role")
+    .select("account_id, account_role, is_active, session_revoked_at")
     .eq("user_id", user.id)
     .maybeSingle();
 
@@ -128,28 +100,36 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     throw new ForbiddenError(t("loadContext"));
   }
   if (!data || !data.account_id || !data.account_role) {
-    // Pre-migration profile, or a manual insert that skipped the
-    // signup trigger. The user is authenticated but the app has
-    // no way to scope their queries — treat as forbidden.
     throw new ForbiddenError(t("notLinked"));
   }
+  if (data.is_active === false) {
+    throw new ForbiddenError(
+      "Your account has been deactivated. Contact the workspace owner.",
+    );
+  }
   if (!isAccountRole(data.account_role)) {
-    // The DB enum should make this impossible, but a future
-    // migration that broadens the enum without updating TS would
-    // hit this — surface it rather than silently widening.
     throw new ForbiddenError(`Unknown account role: ${data.account_role}`);
   }
 
-  // Load the account with a plain point lookup by id rather than an
-  // embedded FK join (`account:accounts!inner(...)`). The embed forces
-  // PostgREST to resolve the profiles.account_id → accounts.id
-  // relationship from its schema cache; when that cache is stale — a
-  // common Supabase state right after a migration adds the FK, or when
-  // migrations are applied out of band — the embed fails hard with
-  // PGRST200 ("could not find a relationship … in the schema cache")
-  // and takes down the entire account context (issue #294). A lookup by
-  // id needs no relationship inference and is gated by the same accounts
-  // RLS, so it stays robust against cache staleness and older schemas.
+  // Enforce server-side session revocation if `session_revoked_at` is set.
+  if (
+    data.session_revoked_at &&
+    typeof supabase.auth.getSession === "function"
+  ) {
+    const revokedAtMs = new Date(data.session_revoked_at as string).getTime();
+    if (Number.isFinite(revokedAtMs)) {
+      const { data: sessionData } = await supabase.auth.getSession();
+      const issuedAtMs = extractJwtIssuedAtMs(
+        sessionData?.session?.access_token,
+      );
+      if (issuedAtMs !== null && issuedAtMs <= revokedAtMs) {
+        throw new UnauthorizedError(
+          "Your session has been revoked. Please sign in again.",
+        );
+      }
+    }
+  }
+
   const { data: account, error: accountErr } = await supabase
     .from("accounts")
     .select("id, name")
@@ -161,8 +141,6 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     throw new ForbiddenError(t("loadContext"));
   }
   if (!account) {
-    // account_id points at no readable account row — orphaned profile
-    // or an RLS gap. Same "can't scope this user" outcome as above.
     throw new ForbiddenError(t("notLinked"));
   }
 
@@ -171,16 +149,13 @@ export async function getCurrentAccount(): Promise<AccountContext> {
     userId: user.id,
     accountId: data.account_id,
     role: data.account_role,
+    isActive: data.is_active !== false,
     account: { id: account.id, name: account.name },
   };
 }
 
 /**
  * Resolve the caller's account context and enforce a minimum role.
- *
- * Throws `UnauthorizedError` / `ForbiddenError` as documented on
- * `getCurrentAccount`, plus `ForbiddenError("Insufficient role")`
- * when the caller is below `min`.
  */
 export async function requireRole(min: AccountRole): Promise<AccountContext> {
   const ctx = await getCurrentAccount();
@@ -190,4 +165,50 @@ export async function requireRole(min: AccountRole): Promise<AccountContext> {
     );
   }
   return ctx;
+}
+
+/**
+ * Shorthand for OWNER-only endpoints and settings sections.
+ */
+export async function requireOwner(): Promise<AccountContext> {
+  return requireRole("owner");
+}
+
+/**
+ * Verify the caller can access a given conversation inside their workspace.
+ * Owners and Viewers can read any conversation in their account (Viewers are
+ * blocked from writes elsewhere); Agents can access conversations assigned to
+ * them or currently unassigned (AI queue), preventing IDOR across agents.
+ */
+export async function assertConversationAccess(
+  ctx: AccountContext,
+  conversationId: string,
+): Promise<{ id: string; assigned_agent_id: string | null }> {
+  const { data: conv, error } = await ctx.supabase
+    .from("conversations")
+    .select("id, assigned_agent_id")
+    .eq("id", conversationId)
+    .eq("account_id", ctx.accountId)
+    .maybeSingle();
+
+  if (error) {
+    throw new ForbiddenError("Unable to verify conversation access");
+  }
+  if (!conv) {
+    throw new ForbiddenError("Conversation not found or access denied");
+  }
+
+  if (ctx.role === "agent") {
+    const assigned = (conv.assigned_agent_id as string | null) ?? null;
+    if (assigned !== null && assigned !== ctx.userId) {
+      throw new ForbiddenError(
+        "This conversation is assigned to another team member",
+      );
+    }
+  }
+
+  return {
+    id: conv.id as string,
+    assigned_agent_id: (conv.assigned_agent_id as string | null) ?? null,
+  };
 }

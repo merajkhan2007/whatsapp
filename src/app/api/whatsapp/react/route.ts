@@ -1,5 +1,6 @@
 import { NextResponse } from 'next/server';
-import { requireRole, toErrorResponse } from '@/lib/auth/account';
+import { requireRole, assertConversationAccess, toErrorResponse } from '@/lib/auth/account';
+import { safeAdminDb } from '@/lib/ai/admin-client';
 import { sendReactionMessage } from '@/lib/whatsapp/meta-api';
 import { decrypt } from '@/lib/whatsapp/encryption';
 import { resolveContactSendTarget } from '@/lib/whatsapp/wa-identity';
@@ -31,7 +32,8 @@ export async function POST(request: Request) {
     // reaction to Meta before mirroring it locally — so, as on /send, a
     // missing role check let a read-only viewer put a visible reaction on
     // the customer's message even though RLS blocked the local mirror.
-    const { supabase, accountId, userId } = await requireRole('agent');
+    const ctx = await requireRole('agent');
+    const { supabase, accountId, userId } = ctx;
 
     const limit = checkRateLimit(`react:${userId}`, RATE_LIMITS.react);
     if (!limit.success) {
@@ -71,6 +73,8 @@ export async function POST(request: Request) {
       );
     }
 
+    await assertConversationAccess(ctx, targetMessage.conversation_id);
+
     const { data: conversation, error: convError } = await supabase
       .from('conversations')
       .select('id, account_id, contact:contacts(phone, wa_user_id)')
@@ -98,8 +102,8 @@ export async function POST(request: Request) {
       );
     }
 
-    // WhatsApp config + access token. Account-scoped post-multi-user.
-    const { data: config, error: configError } = await supabase
+    // WhatsApp config + access token via trusted server client (RLS blocks direct reads for Agents).
+    const { data: config, error: configError } = await safeAdminDb(supabase)
       .from('whatsapp_config')
       .select('phone_number_id, access_token')
       .eq('account_id', accountId)
