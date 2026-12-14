@@ -23,6 +23,7 @@
     "inbox": "Bandeja de entrada",
     "notifications": "Notificaciones",
     "contacts": "Contactos",
+    "schoolVisits": "Visitas escolares",
     "pipelines": "Pipelines",
     "broadcasts": "Difusiones",
     "automations": "Automatizaciones",
@@ -48,6 +49,7 @@
     "inbox": "Bandeja de entrada",
     "notifications": "Notificaciones",
     "contacts": "Contactos",
+    "schoolVisits": "Visitas escolares",
     "pipelines": "Pipelines",
     "broadcasts": "Difusiones",
     "automations": "Automatizaciones",
@@ -2562,6 +2564,7 @@
       "addOrImportContacts": "agregar o importar contactos",
       "deleteContacts": "eliminar contactos",
       "deleteConversations": "eliminar conversaciones",
+      "manageVisits": "gestionar visitas escolares",
       "createFlows": "crear flujos",
       "createPipelines": "crear pipelines",
       "createDeals": "crear negocios",
@@ -3104,6 +3107,120 @@
       "submitFailed": "Error al enviar la plantilla.",
       "metaApiStatus": "Error de la API de Meta: {status}",
       "syncFailed": "Error al sincronizar las plantillas"
+    }
+  },
+  "SchoolVisits": {
+    "title": "Visitas escolares",
+    "subtitle": "Administra solicitudes de visitas al campus, asignaciones del equipo y notificaciones a padres.",
+    "scheduleBtn": "Programar visita",
+    "stats": {
+      "total": "Total de solicitudes",
+      "pending": "Pendientes de confirmación",
+      "confirmed": "Visitas confirmadas",
+      "completed": "Visitas completadas",
+      "cancelled": "Visitas canceladas"
+    },
+    "filters": {
+      "searchPlaceholder": "Buscar padre, hijo, teléfono o grado...",
+      "allStatuses": "Todos los estados",
+      "allStaff": "Todo el personal",
+      "unassigned": "Sin asignar",
+      "clear": "Limpiar filtros"
+    },
+    "statuses": {
+      "pending_confirmation": "Pendiente de confirmación",
+      "confirmed": "Confirmada",
+      "rescheduled": "Reprogramada",
+      "completed": "Completada",
+      "cancelled": "Cancelada"
+    },
+    "sources": {
+      "whatsapp_ai": "WhatsApp IA",
+      "whatsapp_inbox": "Bandeja de WhatsApp",
+      "manual": "Manual",
+      "api": "API"
+    },
+    "columns": {
+      "parentName": "Padre / Madre",
+      "whatsappNumber": "Número de WhatsApp",
+      "childName": "Nombre del alumno",
+      "admissionClass": "Clase de admisión",
+      "preferredDate": "Fecha preferida",
+      "preferredTime": "Hora preferida",
+      "enquirySource": "Origen",
+      "bookingStatus": "Estado",
+      "assignedStaff": "Personal asignado",
+      "actions": "Acciones"
+    },
+    "actions": {
+      "confirm": "Confirmar visita",
+      "reschedule": "Reprogramar visita",
+      "cancel": "Cancelar visita",
+      "complete": "Marcar como completada",
+      "openConversation": "Abrir conversación de WhatsApp",
+      "viewDetails": "Ver detalles de padre e hijo",
+      "assignStaff": "Asignar personal"
+    },
+    "emptyTitle": "No se encontraron solicitudes de visita",
+    "emptyHint": "Las visitas solicitadas por WhatsApp o creadas por el personal aparecerán aquí.",
+    "loading": "Cargando visitas escolares...",
+    "scheduleDialog": {
+      "title": "Programar visita escolar",
+      "desc": "Registra una visita vinculada a un contacto existente o nuevo en el CRM.",
+      "parentName": "Nombre del padre / madre",
+      "whatsappNumber": "Número de WhatsApp",
+      "childName": "Nombre del niño/a",
+      "admissionClass": "Clase de admisión",
+      "preferredDate": "Fecha preferida",
+      "preferredTime": "Hora preferida",
+      "assignedStaff": "Personal asignado (opcional)",
+      "notes": "Notas (opcional)",
+      "submit": "Crear solicitud de visita"
+    },
+    "rescheduleDialog": {
+      "title": "Reprogramar visita",
+      "desc": "Actualiza la fecha y hora para {parent}. Se notificará por WhatsApp.",
+      "newDate": "Nueva fecha preferida",
+      "newTime": "Nueva hora preferida",
+      "reason": "Motivo (opcional)",
+      "submit": "Reprogramar y notificar"
+    },
+    "cancelDialog": {
+      "title": "Cancelar visita",
+      "desc": "¿Cancelar la visita de {parent}? Se notificará por WhatsApp.",
+      "reason": "Motivo de cancelación (opcional)",
+      "submit": "Cancelar y notificar"
+    },
+    "detailsDialog": {
+      "title": "Detalles de la visita",
+      "parentSection": "Padre / Madre y contacto",
+      "childSection": "Alumno y horario de visita",
+      "assignedStaff": "Personal asignado",
+      "notes": "Notas",
+      "noNotes": "Sin notas registradas.",
+      "auditHistory": "Historial de auditoría",
+      "noAuditLogs": "Sin registros aún.",
+      "close": "Cerrar",
+      "openWhatsApp": "Abrir chat de WhatsApp"
+    },
+    "toasts": {
+      "loadFailed": "Error al cargar visitas escolares",
+      "detailsFailed": "Error al cargar los detalles de la visita",
+      "created": "Solicitud de visita creada",
+      "createFailed": "Error al crear la solicitud de visita",
+      "confirmedWithWa": "Visita confirmada y confirmación enviada por WhatsApp",
+      "confirmedNoWa": "Visita confirmada (no se envió WhatsApp: {reason})",
+      "rescheduledWithWa": "Visita reprogramada y padre notificado por WhatsApp",
+      "rescheduledNoWa": "Visita reprogramada (no se envió WhatsApp: {reason})",
+      "cancelledWithWa": "Visita cancelada y padre notificado por WhatsApp",
+      "cancelledNoWa": "Visita cancelada (no se envió WhatsApp: {reason})",
+      "completed": "Visita marcada como completada",
+      "assigned": "Asignación de personal actualizada",
+      "actionFailed": "Error al actualizar la visita"
+    },
+    "common": {
+      "cancel": "Cancelar",
+      "saving": "Guardando..."
     }
   }
 }

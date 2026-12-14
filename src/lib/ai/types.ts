@@ -60,12 +60,24 @@ export interface ProviderResult {
   usage: AiUsage | null
 }
 
+/** Structured school visit booking payload emitted by the AI assistant. */
+export interface ParsedVisitBooking {
+  parent_name: string
+  child_name: string
+  admission_class: string
+  preferred_date: string
+  preferred_time: string
+  notes?: string
+}
+
 /** Outcome of a generation call. */
 export interface GenerateResult {
-  /** The reply text, with any handoff sentinel stripped. */
+  /** The reply text, with any handoff or booking sentinel stripped. */
   text: string
   /** True when the model asked to hand off to a human (auto-reply mode). */
   handoff: boolean
+  /** Present when the model emitted a structured school visit booking call. */
+  visitBooking?: ParsedVisitBooking
   /** Provider token usage for this call, or null when unavailable. */
   usage: AiUsage | null
 }

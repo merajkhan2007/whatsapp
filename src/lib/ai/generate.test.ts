@@ -173,6 +173,27 @@ describe('generateReply — Anthropic', () => {
     expect(res.text).toBe('')
   })
 
+  it('extracts and strips structured [[BOOK_VISIT:...]] payloads', () => {
+    const res = parseGeneration(
+      'Your visit request has been submitted!\n[[BOOK_VISIT:{"parent_name":"Anita","child_name":"Aarav","admission_class":"Nursery","preferred_date":"2026-12-20","preferred_time":"10:30 AM"}]]',
+    )
+    expect(res.text).toBe('Your visit request has been submitted!')
+    expect(res.handoff).toBe(false)
+    expect(res.visitBooking).toEqual({
+      parent_name: 'Anita',
+      child_name: 'Aarav',
+      admission_class: 'Nursery',
+      preferred_date: '2026-12-20',
+      preferred_time: '10:30 AM',
+    })
+  })
+
+  it('strips malformed [[BOOK_VISIT:...]] markers without leaking raw syntax', () => {
+    const res = parseGeneration('Reply text [[BOOK_VISIT:{bad json}]]')
+    expect(res.text).toBe('Reply text')
+    expect(res.visitBooking).toBeUndefined()
+  })
+
   it('drops a leading assistant turn so the payload starts on the customer', async () => {
     const fetchMock = vi
       .fn()

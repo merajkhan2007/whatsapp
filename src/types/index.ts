@@ -201,7 +201,74 @@ export interface Conversation {
 // Notifications (migration 027)
 // ============================================================
 
-export type NotificationType = 'conversation_assigned';
+export type NotificationType = 'conversation_assigned' | 'school_visit_requested';
+
+export type SchoolVisitStatus =
+  | 'pending_confirmation'
+  | 'confirmed'
+  | 'rescheduled'
+  | 'completed'
+  | 'cancelled';
+
+export type SchoolVisitEnquirySource =
+  | 'whatsapp_ai'
+  | 'whatsapp_inbox'
+  | 'manual'
+  | 'api';
+
+export interface SchoolVisitRequest {
+  id: string;
+  account_id: string;
+  contact_id: string;
+  conversation_id: string | null;
+  parent_name: string;
+  whatsapp_number: string;
+  child_name: string;
+  admission_class: string;
+  preferred_date: string;
+  preferred_time: string;
+  enquiry_source: SchoolVisitEnquirySource;
+  status: SchoolVisitStatus;
+  assigned_staff_id: string | null;
+  notes: string | null;
+  reschedule_reason: string | null;
+  cancellation_reason: string | null;
+  confirmed_at: string | null;
+  completed_at: string | null;
+  cancelled_at: string | null;
+  created_by: string | null;
+  created_at: string;
+  updated_at: string;
+  assigned_staff?: { user_id: string; full_name: string | null; email: string } | null;
+  contact?: { id: string; name: string | null; phone: string; email?: string | null } | null;
+}
+
+export interface SchoolVisitAuditLog {
+  id: string;
+  visit_id: string;
+  account_id: string;
+  actor_user_id: string | null;
+  actor_type: 'staff' | 'ai' | 'system';
+  action: string;
+  from_status: string | null;
+  to_status: string;
+  previous_date: string | null;
+  previous_time: string | null;
+  new_date: string | null;
+  new_time: string | null;
+  note: string | null;
+  created_at: string;
+  actor_name?: string | null;
+}
+
+export interface SchoolVisitStats {
+  total: number;
+  pending_confirmation: number;
+  confirmed: number;
+  rescheduled: number;
+  completed: number;
+  cancelled: number;
+}
 
 export interface Notification {
   id: string;

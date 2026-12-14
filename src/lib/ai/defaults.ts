@@ -43,12 +43,24 @@ export function aiContextMessageLimit(): number {
   return Number.isFinite(raw) && raw > 0 ? Math.floor(raw) : DEFAULT_CONTEXT_MESSAGE_LIMIT
 }
 
+export interface PromptVisitContext {
+  parentName?: string | null
+  phone?: string | null
+  activeVisit?: {
+    status: string
+    preferred_date: string
+    preferred_time: string
+    child_name: string
+    admission_class: string
+  } | null
+}
+
 /**
  * Build the system prompt shared by draft + auto-reply. The account's
  * own `system_prompt` (business context / persona / tone) is appended
  * to a fixed scaffold so behaviour stays predictable regardless of what
  * the user typed. Auto-reply mode additionally teaches the handoff
- * protocol.
+ * and school-visit booking protocols.
  */
 export function buildSystemPrompt(args: {
   userPrompt: string | null
@@ -57,8 +69,19 @@ export function buildSystemPrompt(args: {
   knowledge?: string[]
   /** When false, only explicit customer requests for a human trigger handover. */
   autoHandoffEnabled?: boolean
+  /** Reference YYYY-MM-DD date so relative visit dates resolve accurately. */
+  currentDate?: string
+  /** Optional CRM contact & open school-visit status to avoid duplicate bookings. */
+  visitContext?: PromptVisitContext
 }): string {
-  const { userPrompt, mode, knowledge, autoHandoffEnabled = true } = args
+  const {
+    userPrompt,
+    mode,
+    knowledge,
+    autoHandoffEnabled = true,
+    currentDate,
+    visitContext,
+  } = args
   const parts: string[] = [
     'You are a customer-messaging assistant for a business that uses a WhatsApp CRM. ' +
       'You are shown the recent WhatsApp conversation between the business (assistant) and a customer (user). ' +
@@ -88,6 +111,29 @@ export function buildSystemPrompt(args: {
           `ONLY append ${HANDOFF_SENTINEL} at the very end of a polite reply when the customer/parent explicitly requests to speak with a human agent or staff member.`,
       )
     }
+
+    const today = currentDate || new Date().toISOString().slice(0, 10)
+    const activeVisit = visitContext?.activeVisit
+    const knownFacts: string[] = [`Today's date: ${today}.`]
+    if (visitContext?.parentName) {
+      knownFacts.push(`Known CRM contact name: ${visitContext.parentName}.`)
+    }
+    if (activeVisit) {
+      knownFacts.push(
+        `Existing active school visit for this parent: status="${activeVisit.status}", child="${activeVisit.child_name}" (${activeVisit.admission_class}), date=${activeVisit.preferred_date}, time=${activeVisit.preferred_time}. Do NOT emit [[BOOK_VISIT:...]] again — if they want to change it, acknowledge and let them know the admissions team can update it.`,
+      )
+    }
+
+    parts.push(
+      'School visit booking protocol:\n' +
+        knownFacts.join(' ') +
+        '\nWhen a parent asks to visit the school or schedule a campus tour:\n' +
+        '1. Check the conversation history and known CRM contact name so you do not re-ask details already provided.\n' +
+        '2. Collect any missing required fields politely (1–2 questions at a time): parent_name, child_name, admission_class, preferred_date (resolve relative dates like "tomorrow" to YYYY-MM-DD), and preferred_time.\n' +
+        '3. Once ALL 5 fields are known (and no active visit already exists), confirm to the parent that their visit request has been submitted and is pending confirmation by the admissions team, and append on the last line:\n' +
+        '[[BOOK_VISIT:{"parent_name":"...","child_name":"...","admission_class":"...","preferred_date":"YYYY-MM-DD","preferred_time":"10:30 AM","notes":"optional"}]]\n' +
+        '4. Never emit [[BOOK_VISIT:...]] if any of the 5 required fields are missing or uncertain, and do NOT emit [[HANDOFF]] when booking a visit.',
+    )
   }
 
   if (userPrompt && userPrompt.trim()) {

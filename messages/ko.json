@@ -23,6 +23,7 @@
     "inbox": "인박스",
     "notifications": "알림",
     "contacts": "연락처",
+    "schoolVisits": "학교 방문",
     "pipelines": "파이프라인",
     "broadcasts": "브로드캐스트",
     "automations": "자동화",
@@ -48,6 +49,7 @@
     "inbox": "인박스",
     "notifications": "알림",
     "contacts": "연락처",
+    "schoolVisits": "학교 방문",
     "pipelines": "파이프라인",
     "broadcasts": "브로드캐스트",
     "automations": "자동화",
@@ -2562,6 +2564,7 @@
       "addOrImportContacts": "연락처를 추가하거나 가져올",
       "deleteContacts": "연락처를 삭제할",
       "deleteConversations": "대화를 삭제할",
+      "manageVisits": "학교 방문을 관리할",
       "createFlows": "플로우를 만들",
       "createPipelines": "파이프라인을 만들",
       "createDeals": "거래를 만들",
@@ -3104,6 +3107,120 @@
       "submitFailed": "템플릿을 제출하지 못했습니다.",
       "metaApiStatus": "Meta API 오류: {status}",
       "syncFailed": "템플릿을 동기화하지 못했습니다"
+    }
+  },
+  "SchoolVisits": {
+    "title": "학교 방문",
+    "subtitle": "캠퍼스 방문 요청, 담당 직원 배정 및 학부모 알림을 관리합니다.",
+    "scheduleBtn": "방문 예약",
+    "stats": {
+      "total": "전체 방문 요청",
+      "pending": "확인 대기",
+      "confirmed": "확정된 방문",
+      "completed": "완료된 방문",
+      "cancelled": "취소된 방문"
+    },
+    "filters": {
+      "searchPlaceholder": "학부모, 자녀, 전화번호, 반 검색...",
+      "allStatuses": "전체 상태",
+      "allStaff": "전체 직원",
+      "unassigned": "미배정",
+      "clear": "필터 초기화"
+    },
+    "statuses": {
+      "pending_confirmation": "확인 대기",
+      "confirmed": "확정됨",
+      "rescheduled": "일정 변경",
+      "completed": "완료됨",
+      "cancelled": "취소됨"
+    },
+    "sources": {
+      "whatsapp_ai": "WhatsApp AI",
+      "whatsapp_inbox": "WhatsApp 인박스",
+      "manual": "수동 등록",
+      "api": "API"
+    },
+    "columns": {
+      "parentName": "학부모 이름",
+      "whatsappNumber": "WhatsApp 번호",
+      "childName": "자녀 이름",
+      "admissionClass": "지원 반/학년",
+      "preferredDate": "희망 날짜",
+      "preferredTime": "희망 시간",
+      "enquirySource": "문의 경로",
+      "bookingStatus": "예약 상태",
+      "assignedStaff": "담당 직원",
+      "actions": "작업"
+    },
+    "actions": {
+      "confirm": "방문 확정",
+      "reschedule": "일정 변경",
+      "cancel": "방문 취소",
+      "complete": "완료로 표시",
+      "openConversation": "WhatsApp 대화 열기",
+      "viewDetails": "학부모 및 자녀 정보 보기",
+      "assignStaff": "담당 직원 배정"
+    },
+    "emptyTitle": "학교 방문 요청이 없습니다",
+    "emptyHint": "WhatsApp에서 예약되었거나 직원이 등록한 방문 요청이 여기에 표시됩니다.",
+    "loading": "학교 방문 목록을 불러오는 중...",
+    "scheduleDialog": {
+      "title": "학교 방문 예약",
+      "desc": "기존 또는 새 CRM 연락처에 연결된 방문을 예약합니다.",
+      "parentName": "학부모 이름",
+      "whatsappNumber": "WhatsApp 번호",
+      "childName": "자녀 이름",
+      "admissionClass": "지원 반/학년",
+      "preferredDate": "희망 날짜",
+      "preferredTime": "희망 시간",
+      "assignedStaff": "담당 직원 (선택)",
+      "notes": "메모 (선택)",
+      "submit": "방문 요청 생성"
+    },
+    "rescheduleDialog": {
+      "title": "방문 일정 변경",
+      "desc": "{parent}의 날짜와 시간을 변경합니다. 학부모에게 WhatsApp 알림이 전송됩니다.",
+      "newDate": "새 희망 날짜",
+      "newTime": "새 희망 시간",
+      "reason": "사유 (선택)",
+      "submit": "변경 및 알림 전송"
+    },
+    "cancelDialog": {
+      "title": "방문 취소",
+      "desc": "{parent}의 방문을 취소하시겠습니까? 학부모에게 WhatsApp 알림이 전송됩니다.",
+      "reason": "취소 사유 (선택)",
+      "submit": "방문 취소 및 알림 전송"
+    },
+    "detailsDialog": {
+      "title": "방문 요청 상세 정보",
+      "parentSection": "학부모 및 연락처",
+      "childSection": "자녀 및 방문 일정",
+      "assignedStaff": "담당 직원",
+      "notes": "메모",
+      "noNotes": "등록된 메모가 없습니다.",
+      "auditHistory": "상태 변경 감사 기록",
+      "noAuditLogs": "기록이 없습니다.",
+      "close": "닫기",
+      "openWhatsApp": "WhatsApp 채팅 열기"
+    },
+    "toasts": {
+      "loadFailed": "학교 방문 목록을 불러오지 못했습니다",
+      "detailsFailed": "방문 상세 정보를 불러오지 못했습니다",
+      "created": "학교 방문 요청이 생성되었습니다",
+      "createFailed": "학교 방문 요청을 생성하지 못했습니다",
+      "confirmedWithWa": "방문이 확정되었고 WhatsApp 알림을 보냈습니다",
+      "confirmedNoWa": "방문이 확정되었습니다 (WhatsApp 미전송: {reason})",
+      "rescheduledWithWa": "방문 일정이 변경되었고 WhatsApp 알림을 보냈습니다",
+      "rescheduledNoWa": "방문 일정이 변경되었습니다 (WhatsApp 미전송: {reason})",
+      "cancelledWithWa": "방문이 취소되었고 WhatsApp 알림을 보냈습니다",
+      "cancelledNoWa": "방문이 취소되었습니다 (WhatsApp 미전송: {reason})",
+      "completed": "방문이 완료로 표시되었습니다",
+      "assigned": "담당 직원이 업데이트되었습니다",
+      "actionFailed": "방문 상태를 업데이트하지 못했습니다"
+    },
+    "common": {
+      "cancel": "취소",
+      "saving": "저장 중..."
     }
   }
 }

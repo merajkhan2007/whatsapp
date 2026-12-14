@@ -44,4 +44,25 @@ describe('buildSystemPrompt', () => {
   it('uses an expanded default context message limit for preserving history', () => {
     expect(aiContextMessageLimit()).toBeGreaterThanOrEqual(40)
   })
+
+  it('includes school visit booking protocol and active-visit dedup warning in auto_reply mode', () => {
+    const prompt = buildSystemPrompt({
+      userPrompt: null,
+      mode: 'auto_reply',
+      currentDate: '2026-12-14',
+      visitContext: {
+        parentName: 'Anita',
+        activeVisit: {
+          status: 'pending_confirmation',
+          preferred_date: '2026-12-20',
+          preferred_time: '10:30 AM',
+          child_name: 'Aarav',
+          admission_class: 'Nursery',
+        },
+      },
+    })
+    expect(prompt).toContain('[[BOOK_VISIT:')
+    expect(prompt).toContain("Today's date: 2026-12-14.")
+    expect(prompt).toContain('Do NOT emit [[BOOK_VISIT:...]] again')
+  })
 })

@@ -10,6 +10,8 @@ const h = vi.hoisted(() => ({
   engineSendText: vi.fn(),
   loadAccountMetaCredentials: vi.fn(),
   sendTypingIndicator: vi.fn(),
+  createSchoolVisitBooking: vi.fn(),
+  loadActiveVisitForContact: vi.fn(),
   state: {
     conv: null as Record<string, unknown> | null,
     autoResponders: [] as { id: string }[],
@@ -32,6 +34,10 @@ vi.mock('@/lib/flows/meta-send', () => ({
 vi.mock('@/lib/whatsapp/meta-api', () => ({
   sendTypingIndicator: h.sendTypingIndicator,
 }))
+vi.mock('@/lib/school-visits/booking', () => ({
+  createSchoolVisitBooking: h.createSchoolVisitBooking,
+  loadActiveVisitForContact: h.loadActiveVisitForContact,
+}))
 vi.mock('./admin-client', () => ({
   supabaseAdmin: () => ({
     from: (table: string) => {
@@ -53,6 +59,18 @@ vi.mock('./admin-client', () => ({
           order: () => chain,
           limit: () =>
             Promise.resolve({ data: h.state.latestInbound, error: null }),
+        }
+        return chain
+      }
+      if (table === 'contacts') {
+        const chain = {
+          select: () => chain,
+          eq: () => chain,
+          maybeSingle: () =>
+            Promise.resolve({
+              data: { name: 'Parent Name', phone: '+919999999999' },
+              error: null,
+            }),
         }
         return chain
       }
@@ -135,6 +153,12 @@ beforeEach(() => {
     accessToken: 'tok',
   })
   h.sendTypingIndicator.mockResolvedValue(undefined)
+  h.loadActiveVisitForContact.mockResolvedValue(null)
+  h.createSchoolVisitBooking.mockResolvedValue({
+    booking: null,
+    created: true,
+    duplicate: false,
+  })
 })
 
 describe('dispatchInboundToAiReply — eligibility gates', () => {
@@ -400,5 +424,39 @@ describe('dispatchInboundToAiReply — handoff', () => {
     expect(pause?.isNull).toEqual([])
     expect(assign?.payload).toEqual({ assigned_agent_id: 'agent-7' })
     expect(assign?.isNull).toEqual(['assigned_agent_id'])
+  })
+
+  it('books a school visit when the model emits a visitBooking payload', async () => {
+    h.generateReply.mockResolvedValue({
+      text: 'Your campus visit is submitted and pending confirmation.',
+      handoff: false,
+      visitBooking: {
+        parent_name: 'Anita Sharma',
+        child_name: 'Aarav',
+        admission_class: 'Nursery',
+        preferred_date: '2026-12-20',
+        preferred_time: '10:30 AM',
+      },
+    })
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.createSchoolVisitBooking).toHaveBeenCalledWith(
+      expect.anything(),
+      expect.objectContaining({
+        accountId: 'acct-1',
+        contactId: 'contact-1',
+        conversationId: 'conv-1',
+        parentName: 'Anita Sharma',
+        childName: 'Aarav',
+        admissionClass: 'Nursery',
+        preferredDate: '2026-12-20',
+        preferredTime: '10:30 AM',
+        enquirySource: 'whatsapp_ai',
+      }),
+    )
+    expect(h.engineSendText).toHaveBeenCalledWith(
+      expect.objectContaining({
+        text: 'Your campus visit is submitted and pending confirmation.',
+      }),
+    )
   })
 })

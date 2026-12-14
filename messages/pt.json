@@ -23,6 +23,7 @@
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Contatos",
+    "schoolVisits": "Visitas escolares",
     "pipelines": "Pipelines",
     "broadcasts": "Disparos",
     "automations": "Automações",
@@ -48,6 +49,7 @@
     "inbox": "Caixa de entrada",
     "notifications": "Notificações",
     "contacts": "Contatos",
+    "schoolVisits": "Visitas escolares",
     "pipelines": "Pipelines",
     "broadcasts": "Disparos",
     "automations": "Automações",
@@ -2562,6 +2564,7 @@
       "addOrImportContacts": "adicionar ou importar contatos",
       "deleteContacts": "excluir contatos",
       "deleteConversations": "excluir conversas",
+      "manageVisits": "gerenciar visitas escolares",
       "createFlows": "criar fluxos",
       "createPipelines": "criar pipelines",
       "createDeals": "criar negócios",
@@ -3104,6 +3107,120 @@
       "submitFailed": "Falha ao enviar o modelo.",
       "metaApiStatus": "Erro da API da Meta: {status}",
       "syncFailed": "Falha ao sincronizar os modelos"
+    }
+  },
+  "SchoolVisits": {
+    "title": "Visitas escolares",
+    "subtitle": "Gerencie solicitações de visita ao campus, responsáveis e notificações aos pais.",
+    "scheduleBtn": "Agendar visita",
+    "stats": {
+      "total": "Total de solicitações",
+      "pending": "Aguardando confirmação",
+      "confirmed": "Visitas confirmadas",
+      "completed": "Visitas concluídas",
+      "cancelled": "Visitas canceladas"
+    },
+    "filters": {
+      "searchPlaceholder": "Buscar responsável, aluno, telefone ou série...",
+      "allStatuses": "Todos os status",
+      "allStaff": "Toda a equipe",
+      "unassigned": "Não atribuído",
+      "clear": "Limpar filtros"
+    },
+    "statuses": {
+      "pending_confirmation": "Aguardando confirmação",
+      "confirmed": "Confirmada",
+      "rescheduled": "Reagendada",
+      "completed": "Concluída",
+      "cancelled": "Cancelada"
+    },
+    "sources": {
+      "whatsapp_ai": "WhatsApp IA",
+      "whatsapp_inbox": "Caixa do WhatsApp",
+      "manual": "Manual",
+      "api": "API"
+    },
+    "columns": {
+      "parentName": "Responsável",
+      "whatsappNumber": "WhatsApp",
+      "childName": "Aluno",
+      "admissionClass": "Série de admissão",
+      "preferredDate": "Data preferida",
+      "preferredTime": "Horário preferido",
+      "enquirySource": "Origem",
+      "bookingStatus": "Status",
+      "assignedStaff": "Equipe responsável",
+      "actions": "Ações"
+    },
+    "actions": {
+      "confirm": "Confirmar visita",
+      "reschedule": "Reagendar visita",
+      "cancel": "Cancelar visita",
+      "complete": "Marcar como concluída",
+      "openConversation": "Abrir conversa no WhatsApp",
+      "viewDetails": "Ver detalhes de responsável e aluno",
+      "assignStaff": "Atribuir responsável"
+    },
+    "emptyTitle": "Nenhuma solicitação de visita encontrada",
+    "emptyHint": "Solicitações feitas no WhatsApp ou agendadas pela equipe aparecerão aqui.",
+    "loading": "Carregando visitas escolares...",
+    "scheduleDialog": {
+      "title": "Agendar visita escolar",
+      "desc": "Agende uma visita vinculada a um contato existente ou novo no CRM.",
+      "parentName": "Nome do responsável",
+      "whatsappNumber": "Número do WhatsApp",
+      "childName": "Nome da criança",
+      "admissionClass": "Série de admissão",
+      "preferredDate": "Data preferida",
+      "preferredTime": "Horário preferido",
+      "assignedStaff": "Responsável da equipe (opcional)",
+      "notes": "Observações (opcional)",
+      "submit": "Criar solicitação de visita"
+    },
+    "rescheduleDialog": {
+      "title": "Reagendar visita",
+      "desc": "Atualize a data e o horário para {parent}. O responsável será notificado no WhatsApp.",
+      "newDate": "Nova data preferida",
+      "newTime": "Novo horário preferido",
+      "reason": "Motivo (opcional)",
+      "submit": "Reagendar e notificar"
+    },
+    "cancelDialog": {
+      "title": "Cancelar visita",
+      "desc": "Cancelar a visita de {parent}? O responsável será notificado no WhatsApp.",
+      "reason": "Motivo do cancelamento (opcional)",
+      "submit": "Cancelar e notificar"
+    },
+    "detailsDialog": {
+      "title": "Detalhes da visita",
+      "parentSection": "Responsável e contato",
+      "childSection": "Aluno e agendamento",
+      "assignedStaff": "Membro da equipe",
+      "notes": "Observações",
+      "noNotes": "Nenhuma observação registrada.",
+      "auditHistory": "Histórico de auditoria de status",
+      "noAuditLogs": "Sem registros ainda.",
+      "close": "Fechar",
+      "openWhatsApp": "Abrir chat no WhatsApp"
+    },
+    "toasts": {
+      "loadFailed": "Falha ao carregar visitas escolares",
+      "detailsFailed": "Falha ao carregar detalhes da visita",
+      "created": "Solicitação de visita criada",
+      "createFailed": "Falha ao criar solicitação de visita",
+      "confirmedWithWa": "Visita confirmada e confirmação enviada no WhatsApp",
+      "confirmedNoWa": "Visita confirmada (WhatsApp não enviado: {reason})",
+      "rescheduledWithWa": "Visita reagendada e responsável notificado no WhatsApp",
+      "rescheduledNoWa": "Visita reagendada (WhatsApp não enviado: {reason})",
+      "cancelledWithWa": "Visita cancelada e responsável notificado no WhatsApp",
+      "cancelledNoWa": "Visita cancelada (WhatsApp não enviado: {reason})",
+      "completed": "Visita marcada como concluída",
+      "assigned": "Atribuição de equipe atualizada",
+      "actionFailed": "Falha ao atualizar a visita"
+    },
+    "common": {
+      "cancel": "Cancelar",
+      "saving": "Salvando..."
     }
   }
 }

@@ -23,6 +23,7 @@
     "inbox": "Inbox",
     "notifications": "Notifications",
     "contacts": "Contacts",
+    "schoolVisits": "School Visits",
     "pipelines": "Pipelines",
     "broadcasts": "Broadcasts",
     "automations": "Automations",
@@ -48,6 +49,7 @@
     "inbox": "Inbox",
     "notifications": "Notifications",
     "contacts": "Contacts",
+    "schoolVisits": "School Visits",
     "pipelines": "Pipelines",
     "broadcasts": "Broadcasts",
     "automations": "Automations",
@@ -2562,6 +2564,7 @@
       "addOrImportContacts": "add or import contacts",
       "deleteContacts": "delete contacts",
       "deleteConversations": "delete conversations",
+      "manageVisits": "manage school visits",
       "createFlows": "create flows",
       "createPipelines": "create pipelines",
       "createDeals": "create deals",
@@ -3104,6 +3107,120 @@
       "submitFailed": "Failed to submit template.",
       "metaApiStatus": "Meta API error: {status}",
       "syncFailed": "Failed to sync templates"
+    }
+  },
+  "SchoolVisits": {
+    "title": "School Visits",
+    "subtitle": "Manage campus visit requests, staff assignments, and parent notifications.",
+    "scheduleBtn": "Schedule Visit",
+    "stats": {
+      "total": "Total visit requests",
+      "pending": "Pending confirmation",
+      "confirmed": "Confirmed visits",
+      "completed": "Completed visits",
+      "cancelled": "Cancelled visits"
+    },
+    "filters": {
+      "searchPlaceholder": "Search parent, child, phone, or class...",
+      "allStatuses": "All statuses",
+      "allStaff": "All staff",
+      "unassigned": "Unassigned",
+      "clear": "Clear filters"
+    },
+    "statuses": {
+      "pending_confirmation": "Pending Confirmation",
+      "confirmed": "Confirmed",
+      "rescheduled": "Rescheduled",
+      "completed": "Completed",
+      "cancelled": "Cancelled"
+    },
+    "sources": {
+      "whatsapp_ai": "WhatsApp AI",
+      "whatsapp_inbox": "WhatsApp Inbox",
+      "manual": "Manual",
+      "api": "API"
+    },
+    "columns": {
+      "parentName": "Parent Name",
+      "whatsappNumber": "WhatsApp Number",
+      "childName": "Child Name",
+      "admissionClass": "Admission Class",
+      "preferredDate": "Preferred Date",
+      "preferredTime": "Preferred Time",
+      "enquirySource": "Enquiry Source",
+      "bookingStatus": "Booking Status",
+      "assignedStaff": "Assigned Staff",
+      "actions": "Actions"
+    },
+    "actions": {
+      "confirm": "Confirm visit",
+      "reschedule": "Reschedule visit",
+      "cancel": "Cancel visit",
+      "complete": "Mark as completed",
+      "openConversation": "Open WhatsApp conversation",
+      "viewDetails": "View parent & child details",
+      "assignStaff": "Assign staff"
+    },
+    "emptyTitle": "No school visit requests found",
+    "emptyHint": "Visit requests booked by parents on WhatsApp or scheduled by staff will appear here.",
+    "loading": "Loading school visits...",
+    "scheduleDialog": {
+      "title": "Schedule School Visit",
+      "desc": "Book a campus visit linked to an existing or new CRM contact.",
+      "parentName": "Parent Name",
+      "whatsappNumber": "WhatsApp Number",
+      "childName": "Child Name",
+      "admissionClass": "Admission Class",
+      "preferredDate": "Preferred Date",
+      "preferredTime": "Preferred Time",
+      "assignedStaff": "Assigned Staff (optional)",
+      "notes": "Notes (optional)",
+      "submit": "Create Visit Request"
+    },
+    "rescheduleDialog": {
+      "title": "Reschedule Visit",
+      "desc": "Update the date and time for {parent}. The parent will be notified on WhatsApp.",
+      "newDate": "New Preferred Date",
+      "newTime": "New Preferred Time",
+      "reason": "Reason (optional)",
+      "submit": "Reschedule & Notify Parent"
+    },
+    "cancelDialog": {
+      "title": "Cancel Visit",
+      "desc": "Cancel the visit for {parent}? The parent will be notified on WhatsApp.",
+      "reason": "Cancellation Reason (optional)",
+      "submit": "Cancel Visit & Notify Parent"
+    },
+    "detailsDialog": {
+      "title": "Visit Request Details",
+      "parentSection": "Parent & Contact",
+      "childSection": "Child & Visit Schedule",
+      "assignedStaff": "Assigned Staff Member",
+      "notes": "Notes",
+      "noNotes": "No notes recorded.",
+      "auditHistory": "Status Audit History",
+      "noAuditLogs": "No history entries yet.",
+      "close": "Close",
+      "openWhatsApp": "Open WhatsApp Chat"
+    },
+    "toasts": {
+      "loadFailed": "Failed to load school visits",
+      "detailsFailed": "Failed to load visit details",
+      "created": "School visit request created",
+      "createFailed": "Failed to create school visit request",
+      "confirmedWithWa": "Visit confirmed and WhatsApp confirmation sent",
+      "confirmedNoWa": "Visit confirmed (WhatsApp not sent: {reason})",
+      "rescheduledWithWa": "Visit rescheduled and parent notified on WhatsApp",
+      "rescheduledNoWa": "Visit rescheduled (WhatsApp not sent: {reason})",
+      "cancelledWithWa": "Visit cancelled and parent notified on WhatsApp",
+      "cancelledNoWa": "Visit cancelled (WhatsApp not sent: {reason})",
+      "completed": "Visit marked as completed",
+      "assigned": "Staff assignment updated",
+      "actionFailed": "Failed to update school visit"
+    },
+    "common": {
+      "cancel": "Cancel",
+      "saving": "Saving..."
     }
   }
 }

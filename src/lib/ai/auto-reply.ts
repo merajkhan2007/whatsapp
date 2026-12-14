@@ -13,6 +13,10 @@ import {
 } from '@/lib/flows/meta-send'
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
+import {
+  createSchoolVisitBooking,
+  loadActiveVisitForContact,
+} from '@/lib/school-visits/booking'
 
 export const DEFAULT_HANDOFF_REPLY =
   'Thank you for reaching out. I am forwarding your message to our team, and a representative will assist you shortly.'
@@ -130,7 +134,7 @@ export async function dispatchInboundToAiReply(
       await showTypingIndicator(db, accountId, inboundMessageId)
     }
 
-    // Ground the reply in the account's knowledge base (best-effort).
+    // Ground the reply in the account's knowledge base + CRM visit context (best-effort).
     const knowledge = await retrieveKnowledge(
       db,
       accountId,
@@ -138,14 +142,47 @@ export async function dispatchInboundToAiReply(
       latestUserMessage(messages),
     )
 
+    let contactName: string | null = null
+    let contactPhone: string = ''
+    let activeVisit = null
+    try {
+      const [{ data: contactRow }, existingVisit] = await Promise.all([
+        db
+          .from('contacts')
+          .select('name, phone')
+          .eq('id', contactId)
+          .eq('account_id', accountId)
+          .maybeSingle(),
+        loadActiveVisitForContact(db, accountId, contactId),
+      ])
+      contactName = (contactRow as { name?: string | null } | null)?.name ?? null
+      contactPhone = (contactRow as { phone?: string | null } | null)?.phone ?? ''
+      activeVisit = existingVisit
+    } catch {
+      // Best-effort context enrichment; do not block auto-reply on lookup failure.
+    }
+
+    const currentDate = new Intl.DateTimeFormat('en-CA', {
+      timeZone: 'Asia/Kolkata',
+      year: 'numeric',
+      month: '2-digit',
+      day: '2-digit',
+    }).format(new Date())
+
     const systemPrompt = buildSystemPrompt({
       userPrompt: config.systemPrompt,
       mode: 'auto_reply',
       knowledge,
       autoHandoffEnabled: config.autoHandoffEnabled,
+      currentDate,
+      visitContext: {
+        parentName: contactName,
+        phone: contactPhone,
+        activeVisit,
+      },
     })
 
-    const { text, handoff, usage } = await generateReply({
+    const { text, handoff, visitBooking, usage } = await generateReply({
       config,
       systemPrompt,
       messages,
@@ -170,6 +207,27 @@ export async function dispatchInboundToAiReply(
       (await hasNewerInbound(db, conversationId, inboundMessageId))
     ) {
       return
+    }
+
+    if (visitBooking) {
+      const bookingRes = await createSchoolVisitBooking(db, {
+        accountId,
+        actorUserId: configOwnerUserId,
+        actorType: 'ai',
+        contactId,
+        conversationId,
+        parentName: visitBooking.parent_name,
+        whatsappNumber: contactPhone,
+        childName: visitBooking.child_name,
+        admissionClass: visitBooking.admission_class,
+        preferredDate: visitBooking.preferred_date,
+        preferredTime: visitBooking.preferred_time,
+        enquirySource: 'whatsapp_ai',
+        notes: visitBooking.notes,
+      })
+      if (bookingRes.error) {
+        console.warn('[ai auto-reply] school visit booking failed:', bookingRes.error)
+      }
     }
 
     if (handoff || !text) {
