@@ -98,7 +98,8 @@ export async function POST(request: Request) {
         systemPrompt: null,
         isActive: true,
         autoReplyEnabled: false,
-        autoReplyMaxPerConversation: 3,
+        autoReplyMaxPerConversation: 0,
+        autoHandoffEnabled: true,
         handoffAgentId: null,
         embeddingsApiKey: null,
       })

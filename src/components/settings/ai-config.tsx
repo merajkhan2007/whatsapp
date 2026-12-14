@@ -74,7 +74,9 @@ export function AiConfig() {
   const [systemPrompt, setSystemPrompt] = useState('');
   const [isActive, setIsActive] = useState(false);
   const [autoReplyEnabled, setAutoReplyEnabled] = useState(false);
-  const [maxPerConversation, setMaxPerConversation] = useState(3);
+  const [maxPerConversation, setMaxPerConversation] = useState(0);
+  const [customLimitSelected, setCustomLimitSelected] = useState(false);
+  const [autoHandoffEnabled, setAutoHandoffEnabled] = useState(true);
   // Empty string = leave unassigned (shared queue).
   const [handoffAgentId, setHandoffAgentId] = useState('');
   const [members, setMembers] = useState<AccountMember[]>([]);
@@ -102,7 +104,14 @@ export function AiConfig() {
         setSystemPrompt(data.system_prompt ?? '');
         setIsActive(data.is_active);
         setAutoReplyEnabled(data.auto_reply_enabled);
-        setMaxPerConversation(data.auto_reply_max_per_conversation ?? 3);
+        const loadedMax = Number.isFinite(Number(data.auto_reply_max_per_conversation))
+          ? Math.max(0, Math.floor(Number(data.auto_reply_max_per_conversation)))
+          : 0;
+        setMaxPerConversation(loadedMax);
+        setCustomLimitSelected(
+          loadedMax !== 0 && loadedMax !== 3 && loadedMax !== 5 && loadedMax !== 10,
+        );
+        setAutoHandoffEnabled(data.auto_handoff_enabled !== false);
         setHandoffAgentId(data.handoff_agent_id ?? '');
         setHasStoredKey(Boolean(data.has_key));
         setApiKey(data.has_key ? MASKED_KEY : '');
@@ -156,6 +165,7 @@ export function AiConfig() {
     is_active: isActive,
     auto_reply_enabled: autoReplyEnabled,
     auto_reply_max_per_conversation: maxPerConversation,
+    auto_handoff_enabled: autoHandoffEnabled,
     handoff_agent_id: handoffAgentId || null,
   });
 
@@ -234,6 +244,9 @@ export function AiConfig() {
         setEmbeddingsKeyEdited(false);
         setIsActive(false);
         setAutoReplyEnabled(false);
+        setMaxPerConversation(0);
+        setCustomLimitSelected(false);
+        setAutoHandoffEnabled(true);
         setSystemPrompt('');
         setHandoffAgentId('');
       } else {
@@ -468,27 +481,105 @@ export function AiConfig() {
               />
             </div>
 
-            <div className="flex items-center justify-between gap-4">
+            <div className="flex flex-col gap-3 sm:flex-row sm:items-center sm:justify-between">
               <div>
                 <Label htmlFor="ai-max">{t('maxAutoReplies')}</Label>
                 <p className="text-xs text-muted-foreground">
                   {t('maxAutoRepliesDesc')}
                 </p>
               </div>
-              <Input
-                id="ai-max"
-                type="number"
-                min={1}
-                max={20}
-                value={maxPerConversation}
-                onChange={(e) =>
-                  setMaxPerConversation(
-                    Math.min(20, Math.max(1, Number(e.target.value) || 1)),
-                  )
-                }
+              <div className="flex items-center gap-2 shrink-0">
+                <Select
+                  value={
+                    customLimitSelected
+                      ? 'custom'
+                      : [0, 3, 5, 10].includes(maxPerConversation)
+                        ? String(maxPerConversation)
+                        : 'custom'
+                  }
+                  onValueChange={(v) => {
+                    if (v === 'custom') {
+                      setCustomLimitSelected(true);
+                      if (maxPerConversation <= 0) setMaxPerConversation(15);
+                    } else {
+                      setCustomLimitSelected(false);
+                      setMaxPerConversation(Number(v) || 0);
+                    }
+                  }}
+                  disabled={disabled || !autoReplyEnabled}
+                >
+                  <SelectTrigger id="ai-max" className="w-36">
+                    <SelectValue>
+                      {customLimitSelected ||
+                      ![0, 3, 5, 10].includes(maxPerConversation)
+                        ? t('replyLimitCustom')
+                        : maxPerConversation === 0
+                          ? t('replyLimitUnlimited')
+                          : String(maxPerConversation)}
+                    </SelectValue>
+                  </SelectTrigger>
+                  <SelectContent>
+                    <SelectItem value="0">{t('replyLimitUnlimited')}</SelectItem>
+                    <SelectItem value="3">3</SelectItem>
+                    <SelectItem value="5">5</SelectItem>
+                    <SelectItem value="10">10</SelectItem>
+                    <SelectItem value="custom">{t('replyLimitCustom')}</SelectItem>
+                  </SelectContent>
+                </Select>
+                {(customLimitSelected ||
+                  ![0, 3, 5, 10].includes(maxPerConversation)) && (
+                  <Input
+                    aria-label={t('replyLimitCustom')}
+                    type="number"
+                    min={1}
+                    max={10000}
+                    value={maxPerConversation || 1}
+                    onChange={(e) =>
+                      setMaxPerConversation(
+                        Math.min(
+                          10000,
+                          Math.max(1, Math.floor(Number(e.target.value)) || 1),
+                        ),
+                      )
+                    }
+                    disabled={disabled || !autoReplyEnabled}
+                    className="w-24"
+                  />
+                )}
+              </div>
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-md border border-border p-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  {t('autoHandoff')}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t('autoHandoffDesc')}
+                </p>
+              </div>
+              <Switch
+                checked={autoHandoffEnabled}
+                onCheckedChange={setAutoHandoffEnabled}
                 disabled={disabled || !autoReplyEnabled}
-                className="w-20"
               />
+            </div>
+
+            <div className="flex items-center justify-between gap-4 rounded-md border border-border bg-muted/30 p-3">
+              <div>
+                <p className="text-sm font-medium text-foreground">
+                  {t('explicitHandoff')}
+                </p>
+                <p className="text-xs text-muted-foreground">
+                  {t('explicitHandoffDesc')}
+                </p>
+              </div>
+              <div className="flex items-center gap-2 shrink-0">
+                <span className="text-xs font-medium text-muted-foreground">
+                  {t('alwaysEnabled')}
+                </span>
+                <Switch checked disabled />
+              </div>
             </div>
 
             <div className="space-y-2">

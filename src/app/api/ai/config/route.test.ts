@@ -134,4 +134,30 @@ describe('POST /api/ai/config stored key reuse', () => {
     ])
     expect(h.updates[0]).toMatchObject({ base_url: 'https://1.1.1.1/v1', api_key: 'enc:new-key' })
   })
+
+  it('defaults auto_reply_max_per_conversation to 0 (unlimited) and persists custom limits & auto_handoff_enabled', async () => {
+    const resDefault = await post({
+      provider: 'openai_compatible',
+      model: 'm',
+      base_url: 'https://8.8.8.8/v1',
+    })
+    expect(resDefault.status).toBe(200)
+    expect(h.updates[0]).toMatchObject({
+      auto_reply_max_per_conversation: 0,
+      auto_handoff_enabled: true,
+    })
+
+    const resCustom = await post({
+      provider: 'openai_compatible',
+      model: 'm',
+      base_url: 'https://8.8.8.8/v1',
+      auto_reply_max_per_conversation: 25,
+      auto_handoff_enabled: false,
+    })
+    expect(resCustom.status).toBe(200)
+    expect(h.updates[1]).toMatchObject({
+      auto_reply_max_per_conversation: 25,
+      auto_handoff_enabled: false,
+    })
+  })
 })

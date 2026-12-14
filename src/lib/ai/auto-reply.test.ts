@@ -105,7 +105,8 @@ function aiConfig(overrides: Partial<AiConfig> = {}): AiConfig {
     systemPrompt: null,
     isActive: true,
     autoReplyEnabled: true,
-    autoReplyMaxPerConversation: 3,
+    autoReplyMaxPerConversation: 0,
+    autoHandoffEnabled: true,
     handoffAgentId: null,
     embeddingsApiKey: null,
     ...overrides,
@@ -142,7 +143,7 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
     expect(h.state.rpcCalls).toEqual([
       {
         name: 'claim_ai_reply_slot',
-        args: { conversation_id: 'conv-1', max_replies: 3 },
+        args: { conversation_id: 'conv-1', max_replies: 0 },
       },
     ])
     expect(h.engineSendText).toHaveBeenCalledWith(
@@ -229,7 +230,24 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
     expect(h.engineSendText).not.toHaveBeenCalled()
   })
 
-  it('skips when the per-conversation cap is reached', async () => {
+  it('allows unlimited replies when autoReplyMaxPerConversation is 0', async () => {
+    h.state.conv = {
+      assigned_agent_id: null,
+      ai_autoreply_disabled: false,
+      ai_reply_count: 50,
+    }
+    await dispatchInboundToAiReply(ARGS)
+    expect(h.state.rpcCalls).toEqual([
+      {
+        name: 'claim_ai_reply_slot',
+        args: { conversation_id: 'conv-1', max_replies: 0 },
+      },
+    ])
+    expect(h.engineSendText).toHaveBeenCalledTimes(1)
+  })
+
+  it('skips when a finite per-conversation cap is reached', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoReplyMaxPerConversation: 3 }))
     h.state.conv = {
       assigned_agent_id: null,
       ai_autoreply_disabled: false,
@@ -237,6 +255,13 @@ describe('dispatchInboundToAiReply — eligibility gates', () => {
     }
     await dispatchInboundToAiReply(ARGS)
     expect(h.engineSendText).not.toHaveBeenCalled()
+  })
+
+  it('passes autoHandoffEnabled=false through to the system prompt', async () => {
+    h.loadAiConfig.mockResolvedValue(aiConfig({ autoHandoffEnabled: false }))
+    await dispatchInboundToAiReply(ARGS)
+    const systemPrompt = h.generateReply.mock.calls[0][0].systemPrompt as string
+    expect(systemPrompt).toContain('Automatic human handover is disabled')
   })
 
   it('skips when there is nothing to reply to', async () => {

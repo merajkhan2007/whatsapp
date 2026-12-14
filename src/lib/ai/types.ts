@@ -22,7 +22,11 @@ export interface AiConfig {
   systemPrompt: string | null
   isActive: boolean
   autoReplyEnabled: boolean
+  /** Maximum AI auto-replies per conversation. `0` = unlimited. */
   autoReplyMaxPerConversation: number
+  /** Whether automatic human handover triggers are active (default true).
+   *  Explicit requests for a human always trigger handover regardless. */
+  autoHandoffEnabled?: boolean
   /** Where auto-reply hands a conversation off when the model bails: an
    *  agent's `auth.users.id`, or null to leave it unassigned (drop into
    *  the shared queue). */
