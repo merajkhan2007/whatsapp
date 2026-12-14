@@ -14,6 +14,9 @@ import {
 import { sendTypingIndicator } from '@/lib/whatsapp/meta-api'
 import { checkRateLimit, RATE_LIMITS } from '@/lib/rate-limit'
 
+export const DEFAULT_HANDOFF_REPLY =
+  'Thank you for reaching out. I am forwarding your message to our team, and a representative will assist you shortly.'
+
 interface DispatchArgs {
   /** Tenancy key — drives config, contact, and whatsapp_config lookups. */
   accountId: string
@@ -156,14 +159,30 @@ export async function dispatchInboundToAiReply(
       usage,
     })
 
+    if (
+      inboundMessageId &&
+      (await hasNewerInbound(db, conversationId, inboundMessageId))
+    ) {
+      return
+    }
+
     if (handoff || !text) {
-      // The model can't (or shouldn't) answer — stop auto-replying on
-      // this thread and hand it to a human. We (a) pause the bot here
-      // (sticky until re-enabled), (b) route the conversation to the
-      // configured handoff agent — null leaves it in the shared queue —
-      // and (c) leave a short internal note so whoever picks it up has
-      // context. Assigning fires the `on_conversation_assigned` trigger,
-      // which notifies the agent.
+      // The model handed off (or returned empty text) — send a polite
+      // customer-facing reply instead of leaving them with silence, then
+      // pause auto-reply on this thread, record a handoff summary, and
+      // route to the configured agent if set.
+      const handoffReply = text.trim() || (handoff ? DEFAULT_HANDOFF_REPLY : '')
+      if (handoffReply) {
+        await engineSendText({
+          accountId,
+          userId: configOwnerUserId,
+          conversationId,
+          contactId,
+          text: handoffReply,
+          aiGenerated: true,
+        })
+      }
+
       const summary = buildHandoffSummary({
         messages,
         replyCount: conv.ai_reply_count ?? 0,
@@ -181,13 +200,6 @@ export async function dispatchInboundToAiReply(
           .eq('id', conversationId)
           .is('assigned_agent_id', null)
       }
-      return
-    }
-
-    if (
-      inboundMessageId &&
-      (await hasNewerInbound(db, conversationId, inboundMessageId))
-    ) {
       return
     }
 

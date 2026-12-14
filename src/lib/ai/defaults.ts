@@ -69,7 +69,7 @@ export function buildSystemPrompt(args: {
 
   if (mode === 'auto_reply') {
     parts.push(
-      `You are replying automatically with no human in the loop. If you cannot confidently and safely help — the customer explicitly asks for a human, is upset or complaining, or the request needs information you do not have — reply with exactly ${HANDOFF_SENTINEL} and nothing else. A human agent will then take over. Prefer handing off over guessing.`,
+      `You are replying automatically with no human in the loop. Always send a polite, helpful reply — never leave the customer without an answer. Only append ${HANDOFF_SENTINEL} at the end of your reply if the customer explicitly asks to speak with a human agent or is upset/complaining, so a teammate can take over. If a specific detail (like fees, availability, or unlisted facilities) is missing from your business context or knowledge base, do NOT emit ${HANDOFF_SENTINEL}; instead, politely explain that a team member can confirm that detail and share any official contact info from your business context so the conversation can continue.`,
     )
   }
 
@@ -80,7 +80,7 @@ export function buildSystemPrompt(args: {
   if (knowledge && knowledge.length > 0) {
     const fallback =
       mode === 'auto_reply'
-        ? `if they don't cover the question, do not guess — reply with exactly ${HANDOFF_SENTINEL} so a human can help`
+        ? "if they don't cover the question, don't guess — politely say you don't have that exact detail and share the team's contact info or offer to have a team member follow up"
         : "if they don't cover the question, don't guess — say you'll check and follow up"
     parts.push(
       'Knowledge base — excerpts from the business\'s own documentation, retrieved for this question. ' +
