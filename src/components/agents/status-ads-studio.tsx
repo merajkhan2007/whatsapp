@@ -550,9 +550,14 @@ export function StatusAdsStudio() {
         await new Promise<void>((resolve, reject) => {
           img.onload = () => resolve();
           img.onerror = () => reject(new Error('logo load failed'));
-          img.src = '/brand-logo.png';
+          img.src = '/logo.png';
         });
         const logoSize = 180;
+        const srcW = img.naturalWidth || img.width || logoSize;
+        const srcH = img.naturalHeight || img.height || logoSize;
+        const logoScale = Math.min(logoSize / srcW, logoSize / srcH);
+        const drawW = srcW * logoScale;
+        const drawH = srcH * logoScale;
         ctx.save();
         ctx.beginPath();
         ctx.arc(W / 2, 240, logoSize / 2 + 12, 0, Math.PI * 2);
@@ -561,10 +566,10 @@ export function StatusAdsStudio() {
         ctx.clip();
         ctx.drawImage(
           img,
-          W / 2 - logoSize / 2,
-          240 - logoSize / 2,
-          logoSize,
-          logoSize,
+          W / 2 - drawW / 2,
+          240 - drawH / 2,
+          drawW,
+          drawH,
         );
         ctx.restore();
       } catch {
@@ -1275,9 +1280,9 @@ export function StatusAdsStudio() {
               <div className="flex items-center gap-2">
                 {/* eslint-disable-next-line @next/next/no-img-element */}
                 <img
-                  src="/brand-logo.png"
-                  alt="School Logo"
-                  className="h-7 w-7 rounded-full bg-white object-cover p-0.5"
+                  src="/logo.png"
+                  alt="Sri Sri Academy - Siliguri Logo"
+                  className="h-8 w-8 rounded-full bg-white object-contain p-0.5 shadow-sm"
                 />
                 <div className="min-w-0 flex-1 drop-shadow">
                   <p className="truncate text-[11px] font-semibold">{schoolName}</p>
