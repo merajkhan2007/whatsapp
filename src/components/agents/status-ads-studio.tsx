@@ -1,6 +1,6 @@
 'use client';
 
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import Link from 'next/link';
 import { toast } from 'sonner';
 import {
@@ -8,7 +8,9 @@ import {
   Copy,
   Download,
   ExternalLink,
+  Film,
   Globe,
+  ImagePlus,
   Loader2,
   MapPin,
   Megaphone,
@@ -16,7 +18,9 @@ import {
   Plus,
   RefreshCw,
   Sparkles,
+  Trash2,
   TrendingUp,
+  Upload,
   X,
 } from 'lucide-react';
 import {
@@ -132,6 +136,38 @@ function wrapCanvasLines(
   return lines;
 }
 
+function drawCoverImage(
+  ctx: CanvasRenderingContext2D,
+  img: HTMLImageElement,
+  targetW: number,
+  targetH: number,
+) {
+  const srcW = img.naturalWidth || img.width;
+  const srcH = img.naturalHeight || img.height;
+  if (!srcW || !srcH) return;
+  const scale = Math.max(targetW / srcW, targetH / srcH);
+  const drawW = srcW * scale;
+  const drawH = srcH * scale;
+  const offsetX = (targetW - drawW) / 2;
+  const offsetY = (targetH - drawH) / 2;
+  ctx.drawImage(img, offsetX, offsetY, drawW, drawH);
+}
+
+type CreativeMode = 'template' | 'upload-raw' | 'upload-overlay';
+
+interface UploadedCreative {
+  url: string;
+  name: string;
+  kind: 'image' | 'video';
+  mimeType: string;
+  sizeBytes: number;
+}
+
+function formatFileSize(bytes: number): string {
+  if (bytes < 1024 * 1024) return `${Math.max(1, Math.round(bytes / 1024))} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(1)} MB`;
+}
+
 const ALL_INDIA_LABEL = 'All India';
 
 const INDIA_STATES_AND_UTS = [
@@ -207,6 +243,59 @@ export function StatusAdsStudio() {
   const [ctaText, setCtaText] = useState('Message us on WhatsApp');
   const [presetId, setPresetId] = useState<ThemePreset['id']>('purple');
   const [exporting, setExporting] = useState(false);
+
+  // Uploaded custom creative state (image or 9:16 video)
+  const fileInputRef = useRef<HTMLInputElement | null>(null);
+  const [uploadedMedia, setUploadedMedia] = useState<UploadedCreative | null>(null);
+  const [creativeMode, setCreativeMode] = useState<CreativeMode>('template');
+  const [showSafeZones, setShowSafeZones] = useState(true);
+  const [isDraggingFile, setIsDraggingFile] = useState(false);
+
+  useEffect(() => {
+    const currentUrl = uploadedMedia?.url;
+    return () => {
+      if (currentUrl) URL.revokeObjectURL(currentUrl);
+    };
+  }, [uploadedMedia?.url]);
+
+  function handleCreativeFile(file: File | undefined | null) {
+    if (!file) return;
+    const isImage = file.type.startsWith('image/');
+    const isVideo = file.type.startsWith('video/');
+    if (!isImage && !isVideo) {
+      toast.error('Please upload an image (PNG, JPG, WebP) or vertical video (MP4, MOV, WebM).');
+      return;
+    }
+    const maxBytes = isVideo ? 100 * 1024 * 1024 : 30 * 1024 * 1024;
+    if (file.size > maxBytes) {
+      toast.error(
+        isVideo
+          ? 'Video preview supports up to 100 MB here (Meta Ads Manager accepts up to 4 GB).'
+          : 'Image must be 30 MB or smaller.',
+      );
+      return;
+    }
+    const url = URL.createObjectURL(file);
+    setUploadedMedia({
+      url,
+      name: file.name,
+      kind: isVideo ? 'video' : 'image',
+      mimeType: file.type,
+      sizeBytes: file.size,
+    });
+    setCreativeMode('upload-raw');
+    toast.success(
+      isVideo
+        ? 'Custom video loaded in 9:16 WhatsApp Status preview'
+        : 'Custom creative loaded in 9:16 WhatsApp Status preview',
+    );
+  }
+
+  function clearUploadedCreative() {
+    setUploadedMedia(null);
+    setCreativeMode('template');
+    if (fileInputRef.current) fileInputRef.current.value = '';
+  }
 
   // Manual location & audience targeting state
   const [selectedLocations, setSelectedLocations] = useState<string[]>(['Siliguri']);
@@ -384,6 +473,11 @@ export function StatusAdsStudio() {
   }
 
   async function handleDownloadPng() {
+    if (creativeMode === 'upload-raw' && uploadedMedia?.kind === 'video') {
+      toast.info('Video files cannot be exported as PNG — upload your MP4/MOV file directly in Meta Ads Manager.');
+      return;
+    }
+
     setExporting(true);
     try {
       const W = 1080;
@@ -394,21 +488,60 @@ export function StatusAdsStudio() {
       const ctx = canvas.getContext('2d');
       if (!ctx) return;
 
-      // Vertical gradient background
-      const grad = ctx.createLinearGradient(0, 0, 0, H);
-      grad.addColorStop(0, preset.bgStart);
-      grad.addColorStop(1, preset.bgEnd);
-      ctx.fillStyle = grad;
-      ctx.fillRect(0, 0, W, H);
+      const usingUploadedImage =
+        uploadedMedia?.kind === 'image' &&
+        (creativeMode === 'upload-raw' || creativeMode === 'upload-overlay');
 
-      // Decorative soft circles
-      ctx.fillStyle = 'rgba(255,255,255,0.06)';
-      ctx.beginPath();
-      ctx.arc(920, 260, 260, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.beginPath();
-      ctx.arc(160, 1560, 300, 0, Math.PI * 2);
-      ctx.fill();
+      if (usingUploadedImage && uploadedMedia) {
+        ctx.fillStyle = '#09090b';
+        ctx.fillRect(0, 0, W, H);
+        const bgImg = new Image();
+        await new Promise<void>((resolve, reject) => {
+          bgImg.onload = () => resolve();
+          bgImg.onerror = () => reject(new Error('uploaded creative load failed'));
+          bgImg.src = uploadedMedia.url;
+        });
+        drawCoverImage(ctx, bgImg, W, H);
+
+        if (creativeMode === 'upload-raw') {
+          const url = canvas.toDataURL('image/png');
+          const a = document.createElement('a');
+          a.href = url;
+          a.download = 'whatsapp-status-custom-1080x1920.png';
+          document.body.appendChild(a);
+          a.click();
+          document.body.removeChild(a);
+          toast.success('Exported your creative formatted to 1080×1920 PNG');
+          return;
+        }
+
+        // Translucent dark scrim so overlaid school text reads crisply over photos
+        const scrim = ctx.createLinearGradient(0, 0, 0, H);
+        scrim.addColorStop(0, 'rgba(15, 23, 42, 0.55)');
+        scrim.addColorStop(0.5, 'rgba(15, 23, 42, 0.48)');
+        scrim.addColorStop(1, 'rgba(15, 23, 42, 0.72)');
+        ctx.fillStyle = scrim;
+        ctx.fillRect(0, 0, W, H);
+      } else {
+        // Vertical gradient background
+        const grad = ctx.createLinearGradient(0, 0, 0, H);
+        grad.addColorStop(0, preset.bgStart);
+        grad.addColorStop(1, preset.bgEnd);
+        ctx.fillStyle = grad;
+        ctx.fillRect(0, 0, W, H);
+
+        // Decorative soft circles
+        ctx.fillStyle = 'rgba(255,255,255,0.06)';
+        ctx.beginPath();
+        ctx.arc(920, 260, 260, 0, Math.PI * 2);
+        ctx.fill();
+        ctx.beginPath();
+        ctx.arc(160, 1560, 300, 0, Math.PI * 2);
+        ctx.fill();
+      }
+
+      const activeTextColor = usingUploadedImage ? '#ffffff' : preset.textColor;
+      const activeSubColor = usingUploadedImage ? 'rgba(255, 255, 255, 0.92)' : preset.subColor;
 
       // Try loading brand logo onto canvas cleanly
       try {
@@ -441,7 +574,7 @@ export function StatusAdsStudio() {
       ctx.textAlign = 'center';
 
       // School name
-      ctx.fillStyle = preset.textColor;
+      ctx.fillStyle = activeTextColor;
       ctx.font = '700 40px system-ui, -apple-system, sans-serif';
       ctx.fillText(schoolName.toUpperCase(), W / 2, 410, W - 120);
 
@@ -461,7 +594,7 @@ export function StatusAdsStudio() {
       }
 
       // Main Headline
-      ctx.fillStyle = preset.textColor;
+      ctx.fillStyle = activeTextColor;
       ctx.font = '800 84px system-ui, -apple-system, sans-serif';
       const headLines = wrapCanvasLines(ctx, headline.trim() || 'Admissions Open', W - 160);
       let y = 720;
@@ -472,7 +605,7 @@ export function StatusAdsStudio() {
 
       // Highlights body
       y += 40;
-      ctx.fillStyle = preset.subColor;
+      ctx.fillStyle = activeSubColor;
       ctx.font = '500 42px system-ui, -apple-system, sans-serif';
       const bodyLines = wrapCanvasLines(ctx, highlights.trim(), W - 180);
       for (const l of bodyLines.slice(0, 6)) {
@@ -556,9 +689,148 @@ export function StatusAdsStudio() {
         <div className="space-y-6">
           <Card>
             <CardHeader>
-              <CardTitle className="text-base">1. Design 9:16 WhatsApp Status Creative</CardTitle>
+              <CardTitle className="flex items-center gap-2 text-base">
+                <ImagePlus className="h-4 w-4 text-primary" />
+                1. Upload or Design 9:16 WhatsApp Status Creative
+              </CardTitle>
             </CardHeader>
             <CardContent className="space-y-4">
+              {/* Upload Your Own Creative Box */}
+              <div
+                onDragOver={(e) => {
+                  e.preventDefault();
+                  setIsDraggingFile(true);
+                }}
+                onDragLeave={() => setIsDraggingFile(false)}
+                onDrop={(e) => {
+                  e.preventDefault();
+                  setIsDraggingFile(false);
+                  handleCreativeFile(e.dataTransfer.files?.[0]);
+                }}
+                className={`rounded-xl border-2 border-dashed p-4 transition-colors ${
+                  isDraggingFile
+                    ? 'border-primary bg-primary/5'
+                    : 'border-border bg-muted/30'
+                }`}
+              >
+                <input
+                  ref={fileInputRef}
+                  type="file"
+                  accept="image/png,image/jpeg,image/webp,video/mp4,video/quicktime,video/webm"
+                  className="hidden"
+                  onChange={(e) => handleCreativeFile(e.target.files?.[0])}
+                />
+
+                {!uploadedMedia ? (
+                  <div className="flex flex-col items-start justify-between gap-3 sm:flex-row sm:items-center">
+                    <div className="space-y-1">
+                      <p className="text-sm font-medium text-foreground">
+                        Have your own poster, photo, or 9:16 video?
+                      </p>
+                      <p className="text-xs text-muted-foreground">
+                        Drag &amp; drop or upload <span className="font-medium">PNG, JPG, WebP</span> or{' '}
+                        <span className="font-medium">MP4 / MOV</span> (9:16 vertical, 1080×1920 recommended) to preview it live inside WhatsApp Status.
+                      </p>
+                    </div>
+                    <Button
+                      type="button"
+                      variant="outline"
+                      onClick={() => fileInputRef.current?.click()}
+                      className="shrink-0"
+                    >
+                      <Upload className="mr-1.5 h-4 w-4" />
+                      Upload Creative
+                    </Button>
+                  </div>
+                ) : (
+                  <div className="space-y-3">
+                    <div className="flex flex-wrap items-center justify-between gap-2">
+                      <div className="flex min-w-0 items-center gap-2">
+                        {uploadedMedia.kind === 'video' ? (
+                          <Film className="h-4 w-4 shrink-0 text-primary" />
+                        ) : (
+                          <ImagePlus className="h-4 w-4 shrink-0 text-primary" />
+                        )}
+                        <span className="truncate text-sm font-medium text-foreground">
+                          {uploadedMedia.name}
+                        </span>
+                        <Badge variant="secondary" className="text-[10px]">
+                          {uploadedMedia.kind === 'video' ? 'Video' : 'Image'} · {formatFileSize(uploadedMedia.sizeBytes)}
+                        </Badge>
+                      </div>
+                      <div className="flex items-center gap-1.5">
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="outline"
+                          onClick={() => fileInputRef.current?.click()}
+                        >
+                          Replace
+                        </Button>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          onClick={clearUploadedCreative}
+                          className="text-destructive hover:text-destructive"
+                        >
+                          <Trash2 className="mr-1 h-3.5 w-3.5" />
+                          Remove
+                        </Button>
+                      </div>
+                    </div>
+
+                    <div className="flex flex-wrap items-center gap-2">
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={creativeMode === 'upload-raw' ? 'default' : 'outline'}
+                        onClick={() => setCreativeMode('upload-raw')}
+                      >
+                        Use Uploaded As-Is
+                      </Button>
+                      {uploadedMedia.kind === 'image' && (
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant={creativeMode === 'upload-overlay' ? 'default' : 'outline'}
+                          onClick={() => setCreativeMode('upload-overlay')}
+                        >
+                          Photo + School Text Overlay
+                        </Button>
+                      )}
+                      <Button
+                        type="button"
+                        size="sm"
+                        variant={creativeMode === 'template' ? 'default' : 'outline'}
+                        onClick={() => setCreativeMode('template')}
+                      >
+                        Built-in Template
+                      </Button>
+                    </div>
+
+                    {creativeMode === 'upload-raw' && (
+                      <div className="flex flex-wrap items-center justify-between gap-2 text-xs text-muted-foreground">
+                        <span>
+                          {uploadedMedia.kind === 'video'
+                            ? 'Previewing your video with WhatsApp Status framing. Upload this exact video file directly in Meta Ads Manager.'
+                            : 'Previewing your original design as-is (no text overlay added). Download exports it cropped cleanly to 1080×1920 PNG.'}
+                        </span>
+                        <Button
+                          type="button"
+                          size="sm"
+                          variant="ghost"
+                          className="h-6 px-2 text-xs"
+                          onClick={() => setShowSafeZones((v) => !v)}
+                        >
+                          {showSafeZones ? 'Hide Safe Zones' : 'Show Safe Zones'}
+                        </Button>
+                      </div>
+                    )}
+                  </div>
+                )}
+              </div>
+
               <div className="grid gap-3 sm:grid-cols-2">
                 <div className="space-y-1.5">
                   <Label htmlFor="sa-school">School / Brand Name</Label>
@@ -626,16 +898,29 @@ export function StatusAdsStudio() {
 
               <div className="flex flex-wrap items-center justify-between gap-3 border-t border-border pt-4">
                 <p className="text-xs text-muted-foreground">
-                  Exports a crisp 1080×1920 vertical PNG for Meta Ads Manager (Ads in WhatsApp Status) or WhatsApp Business Status.
+                  {creativeMode === 'upload-raw' && uploadedMedia?.kind === 'video'
+                    ? 'Your uploaded video is ready — upload it directly under Placements → WhatsApp Status in Meta Ads Manager.'
+                    : 'Exports a crisp 1080×1920 vertical PNG for Meta Ads Manager (Ads in WhatsApp Status) or WhatsApp Business Status.'}
                 </p>
-                <Button type="button" onClick={handleDownloadPng} disabled={exporting}>
-                  {exporting ? (
-                    <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
-                  ) : (
+                {creativeMode === 'upload-raw' && uploadedMedia?.kind === 'video' ? (
+                  <a
+                    href={uploadedMedia.url}
+                    download={uploadedMedia.name}
+                    className="inline-flex h-9 items-center justify-center rounded-md bg-primary px-4 py-2 text-sm font-medium text-primary-foreground shadow hover:bg-primary/90"
+                  >
                     <Download className="mr-1.5 h-4 w-4" />
-                  )}
-                  Download 1080×1920 PNG
-                </Button>
+                    Save Copy of Video
+                  </a>
+                ) : (
+                  <Button type="button" onClick={handleDownloadPng} disabled={exporting}>
+                    {exporting ? (
+                      <Loader2 className="mr-1.5 h-4 w-4 animate-spin" />
+                    ) : (
+                      <Download className="mr-1.5 h-4 w-4" />
+                    )}
+                    Download 1080×1920 PNG
+                  </Button>
+                )}
               </div>
             </CardContent>
           </Card>
@@ -942,12 +1227,47 @@ export function StatusAdsStudio() {
           <div
             className="relative mx-auto flex aspect-[9/16] w-full max-w-[300px] flex-col justify-between overflow-hidden rounded-3xl border-4 border-zinc-800 p-5 shadow-xl"
             style={{
-              background: `linear-gradient(180deg, ${preset.bgStart}, ${preset.bgEnd})`,
-              color: preset.textColor,
+              background:
+                uploadedMedia && creativeMode !== 'template'
+                  ? '#09090b'
+                  : `linear-gradient(180deg, ${preset.bgStart}, ${preset.bgEnd})`,
+              color: uploadedMedia && creativeMode !== 'template' ? '#ffffff' : preset.textColor,
             }}
           >
+            {/* Background media when uploaded creative is active */}
+            {uploadedMedia && creativeMode !== 'template' && (
+              <>
+                {uploadedMedia.kind === 'video' ? (
+                  <video
+                    src={uploadedMedia.url}
+                    controls
+                    playsInline
+                    muted
+                    loop
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                ) : (
+                  /* eslint-disable-next-line @next/next/no-img-element */
+                  <img
+                    src={uploadedMedia.url}
+                    alt={uploadedMedia.name}
+                    className="absolute inset-0 h-full w-full object-cover"
+                  />
+                )}
+                {creativeMode === 'upload-overlay' && (
+                  <div className="pointer-events-none absolute inset-0 bg-gradient-to-b from-slate-950/60 via-slate-950/45 to-slate-950/75" />
+                )}
+                {creativeMode === 'upload-raw' && showSafeZones && (
+                  <>
+                    <div className="pointer-events-none absolute inset-x-0 top-0 h-[15%] border-b border-dashed border-amber-300/80 bg-black/25" />
+                    <div className="pointer-events-none absolute inset-x-0 bottom-0 h-[20%] border-t border-dashed border-amber-300/80 bg-black/25" />
+                  </>
+                )}
+              </>
+            )}
+
             {/* Status bar */}
-            <div className="space-y-2.5">
+            <div className="pointer-events-none relative z-10 space-y-2.5">
               <div className="flex gap-1">
                 <span className="h-1 flex-1 rounded-full bg-white/90" />
                 <span className="h-1 flex-1 rounded-full bg-white/35" />
@@ -959,37 +1279,56 @@ export function StatusAdsStudio() {
                   alt="School Logo"
                   className="h-7 w-7 rounded-full bg-white object-cover p-0.5"
                 />
-                <div className="min-w-0 flex-1">
+                <div className="min-w-0 flex-1 drop-shadow">
                   <p className="truncate text-[11px] font-semibold">{schoolName}</p>
-                  <p className="text-[9px] opacity-75">Sponsored · WhatsApp Status</p>
+                  <p className="text-[9px] opacity-85">Sponsored · WhatsApp Status</p>
                 </div>
               </div>
             </div>
 
-            {/* Center copy */}
-            <div className="my-auto space-y-3 text-center">
-              {locationBadge.trim() && (
-                <span
-                  className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-semibold"
-                  style={{ backgroundColor: preset.pillBg, color: preset.pillText }}
+            {/* Center copy (hidden in As-Is mode so user inspects original creative clearly) */}
+            {creativeMode !== 'upload-raw' ? (
+              <div className="pointer-events-none relative z-10 my-auto space-y-3 text-center">
+                {locationBadge.trim() && (
+                  <span
+                    className="inline-flex items-center gap-1 rounded-full px-3 py-1 text-[10px] font-semibold"
+                    style={{ backgroundColor: preset.pillBg, color: preset.pillText }}
+                  >
+                    <MapPin className="h-3 w-3" />
+                    {locationBadge}
+                  </span>
+                )}
+                <h3 className="text-xl font-extrabold leading-tight drop-shadow-sm">
+                  {headline || 'Admissions Open'}
+                </h3>
+                <p
+                  className="text-xs leading-relaxed drop-shadow-sm"
+                  style={{
+                    color:
+                      uploadedMedia && creativeMode === 'upload-overlay'
+                        ? 'rgba(255,255,255,0.92)'
+                        : preset.subColor,
+                  }}
                 >
-                  <MapPin className="h-3 w-3" />
-                  {locationBadge}
-                </span>
-              )}
-              <h3 className="text-xl font-extrabold leading-tight">
-                {headline || 'Admissions Open'}
-              </h3>
-              <p
-                className="text-xs leading-relaxed"
-                style={{ color: preset.subColor }}
-              >
-                {highlights}
-              </p>
-            </div>
+                  {highlights}
+                </p>
+              </div>
+            ) : (
+              showSafeZones && (
+                <div className="pointer-events-none relative z-10 my-auto text-center">
+                  <span className="rounded bg-black/50 px-2 py-0.5 text-[10px] text-amber-200">
+                    Safe Center Zone
+                  </span>
+                </div>
+              )
+            )}
 
             {/* Bottom WhatsApp CTA */}
-            <div className="pt-3 text-center">
+            <div
+              className={`pointer-events-none relative z-10 pt-3 text-center ${
+                uploadedMedia?.kind === 'video' ? 'mb-10' : ''
+              }`}
+            >
               <div
                 className="inline-flex items-center gap-1.5 rounded-full px-4 py-2 text-xs font-bold shadow"
                 style={{ backgroundColor: preset.ctaBg, color: preset.ctaText }}
@@ -1046,7 +1385,7 @@ export function StatusAdsStudio() {
                 <li>Open Meta Ads Manager → Create Campaign (<strong>Engagement</strong> or <strong>Leads</strong>).</li>
                 <li>Set Conversion Location to <strong>WhatsApp</strong> (+91 94336 59029).</li>
                 <li>Enter <strong>{locationSummary}</strong> (Age {ageMin || '25'}–{ageMax || '48'}).</li>
-                <li>Under Placements, select <strong>WhatsApp Status</strong> &amp; upload your downloaded 1080×1920 PNG.</li>
+                <li>Under Placements, select <strong>WhatsApp Status</strong> &amp; upload {uploadedMedia && creativeMode === 'upload-raw' ? (uploadedMedia.kind === 'video' ? `your video (${uploadedMedia.name})` : 'your exported 1080×1920 PNG (or original poster)') : 'your downloaded 1080×1920 PNG'}.</li>
               </ol>
               <a
                 href="https://adsmanager.facebook.com/"
