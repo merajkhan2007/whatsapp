@@ -90,7 +90,9 @@ export async function dispatchInboundToAiReply(
 
     const { data: conv, error: convErr } = await db
       .from('conversations')
-      .select('assigned_agent_id, ai_autoreply_disabled, ai_reply_count')
+      .select(
+        'assigned_agent_id, ai_autoreply_disabled, ai_reply_count, ad_headline, ad_body, ad_source_id',
+      )
       .eq('id', conversationId)
       .maybeSingle()
     if (convErr || !conv) return
@@ -180,6 +182,14 @@ export async function dispatchInboundToAiReply(
         phone: contactPhone,
         activeVisit,
       },
+      adReferral:
+        conv.ad_headline || conv.ad_body || conv.ad_source_id
+          ? {
+              headline: conv.ad_headline,
+              body: conv.ad_body,
+              sourceId: conv.ad_source_id,
+            }
+          : null,
     })
 
     const { text, handoff, visitBooking, usage } = await generateReply({

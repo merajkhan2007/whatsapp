@@ -169,6 +169,7 @@ describe("RBAC — Direct URL access via middleware", () => {
     "https://app.test/settings?tab=whatsapp",
     "https://app.test/team",
     "https://app.test/agents",
+    "https://app.test/status-ads",
     "https://app.test/broadcasts",
     "https://app.test/automations",
     "https://app.test/flows",

@@ -17,6 +17,7 @@ import {
   Inbox,
   LayoutDashboard,
   LogOut,
+  Megaphone,
   MessageSquare,
   Radio,
   Settings,
@@ -90,6 +91,7 @@ const OWNER_NAV_ITEMS: NavItem[] = [
   { href: "/automations", labelKey: "automations", icon: Zap },
   { href: "/flows", labelKey: "flows", icon: Workflow, beta: true },
   { href: "/agents", labelKey: "aiAgents", icon: Bot },
+  { href: "/status-ads", labelKey: "statusAds", icon: Megaphone },
 ];
 
 const AGENT_NAV_ITEMS: NavItem[] = [

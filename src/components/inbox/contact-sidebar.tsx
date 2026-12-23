@@ -9,6 +9,7 @@ import type { Contact, Deal, ContactNote, Tag } from "@/types";
 import {
   Phone,
   Mail,
+  Megaphone,
   Copy,
   Check,
   User,
@@ -219,6 +220,17 @@ export function ContactSidebar({ contact }: ContactSidebarProps) {
               <div className="flex items-center gap-2 rounded-lg px-3 py-2 text-sm text-muted-foreground">
                 <Mail className="h-4 w-4 text-muted-foreground" />
                 <span className="truncate">{contact.email}</span>
+              </div>
+            )}
+
+            {(contact.lead_source === "whatsapp_ad" || contact.ad_headline) && (
+              <div className="flex items-center gap-2 rounded-lg bg-primary/10 px-3 py-2 text-xs text-primary">
+                <Megaphone className="h-3.5 w-3.5 shrink-0" />
+                <span className="truncate font-medium">
+                  {contact.ad_headline
+                    ? `Ad: ${contact.ad_headline}`
+                    : "WhatsApp Status / Meta Ad Lead"}
+                </span>
               </div>
             )}
           </div>

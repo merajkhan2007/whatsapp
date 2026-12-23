@@ -48,7 +48,8 @@
     "followUps": "후속 조치",
     "conversations": "대화",
     "reports": "리포트",
-    "teamManagement": "팀 관리"
+    "teamManagement": "팀 관리",
+    "statusAds": "상태 광고"
   },
   "Header": {
     "dashboard": "대시보드",
@@ -70,7 +71,8 @@
     "leads": "리드",
     "followUps": "후속 조치",
     "reports": "리포트",
-    "team": "팀 관리"
+    "team": "팀 관리",
+    "statusAds": "상태 광고"
   },
   "ModeToggle": {
     "switchMode": "{mode} 모드로 전환"

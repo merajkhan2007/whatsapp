@@ -151,6 +151,8 @@ export interface Contact {
   email?: string;
   company?: string;
   avatar_url?: string;
+  lead_source?: string | null;
+  ad_headline?: string | null;
   created_at: string;
   updated_at: string;
   /** Hydrated by queries that embed `contact_tags(tags(*))` (e.g. the
@@ -227,6 +229,28 @@ export interface Conversation {
   ai_autoreply_disabled?: boolean;
   ai_reply_count?: number;
   ai_handoff_summary?: string | null;
+  ad_source_id?: string | null;
+  ad_source_type?: string | null;
+  ad_headline?: string | null;
+  ad_body?: string | null;
+  ad_ctwa_clid?: string | null;
+  ad_referred_at?: string | null;
+}
+
+export interface AdReferral {
+  id: string;
+  account_id: string;
+  contact_id: string;
+  conversation_id: string;
+  message_id: string;
+  source_type: string | null;
+  source_id: string | null;
+  source_url: string | null;
+  headline: string | null;
+  body: string | null;
+  media_type: string | null;
+  ctwa_clid: string | null;
+  created_at: string;
 }
 
 // ============================================================

@@ -20,6 +20,7 @@ import type {
 } from "@/types";
 import {
   MessageSquare,
+  Megaphone,
   ChevronDown,
   UserPlus,
   Check,
@@ -1136,6 +1137,18 @@ export function MessageThread({
             <Clock className="h-3 w-3" />
             {sessionInfo.remaining}
           </Badge>
+          {(conversation.ad_headline || conversation.ad_source_id) && (
+            <Badge
+              variant="secondary"
+              title={conversation.ad_body ?? undefined}
+              className="hidden max-w-44 truncate gap-1 text-[10px] md:inline-flex"
+            >
+              <Megaphone className="h-3 w-3 shrink-0 text-primary" />
+              <span className="truncate">
+                {conversation.ad_headline || `Ad ${conversation.ad_source_id}`}
+              </span>
+            </Badge>
+          )}
         </div>
 
         <div className="flex items-center gap-2">

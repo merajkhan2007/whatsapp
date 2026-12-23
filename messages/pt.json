@@ -48,7 +48,8 @@
     "followUps": "Acompanhamentos",
     "conversations": "Conversas",
     "reports": "Relatórios",
-    "teamManagement": "Gestão de equipe"
+    "teamManagement": "Gestão de equipe",
+    "statusAds": "Anúncios de Status"
   },
   "Header": {
     "dashboard": "Painel",
@@ -70,7 +71,8 @@
     "leads": "Leads",
     "followUps": "Acompanhamentos",
     "reports": "Relatórios",
-    "team": "Gestão de equipe"
+    "team": "Gestão de equipe",
+    "statusAds": "Anúncios de Status"
   },
   "ModeToggle": {
     "switchMode": "Mudar para o modo {mode}"

@@ -62,6 +62,12 @@ export interface PromptVisitContext {
  * the user typed. Auto-reply mode additionally teaches the handoff
  * and school-visit booking protocols.
  */
+export interface PromptAdReferralContext {
+  headline?: string | null
+  body?: string | null
+  sourceId?: string | null
+}
+
 export function buildSystemPrompt(args: {
   userPrompt: string | null
   mode: 'draft' | 'auto_reply'
@@ -73,6 +79,8 @@ export function buildSystemPrompt(args: {
   currentDate?: string
   /** Optional CRM contact & open school-visit status to avoid duplicate bookings. */
   visitContext?: PromptVisitContext
+  /** Optional Meta / WhatsApp Status Ad referral context that initiated this thread. */
+  adReferral?: PromptAdReferralContext | null
 }): string {
   const {
     userPrompt,
@@ -81,6 +89,7 @@ export function buildSystemPrompt(args: {
     autoHandoffEnabled = true,
     currentDate,
     visitContext,
+    adReferral,
   } = args
   const parts: string[] = [
     'You are a customer-messaging assistant for a business that uses a WhatsApp CRM. ' +
@@ -138,6 +147,19 @@ export function buildSystemPrompt(args: {
 
   if (userPrompt && userPrompt.trim()) {
     parts.push(`Business context and instructions:\n${userPrompt.trim()}`)
+  }
+
+  if (adReferral && (adReferral.headline || adReferral.body || adReferral.sourceId)) {
+    const adBits = [
+      adReferral.headline ? `Ad headline: "${adReferral.headline}"` : null,
+      adReferral.body ? `Ad text: "${adReferral.body}"` : null,
+      adReferral.sourceId ? `Ad ID: ${adReferral.sourceId}` : null,
+    ]
+      .filter(Boolean)
+      .join(' | ')
+    parts.push(
+      `Ad attribution context: This parent/customer arrived from a Click-to-WhatsApp / WhatsApp Status Ad (${adBits}). Tailor your greeting and answer directly around this ad's offer.`,
+    )
   }
 
   if (knowledge && knowledge.length > 0) {

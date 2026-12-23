@@ -32,6 +32,11 @@ import {
   isTemplateWebhookField,
 } from '@/lib/whatsapp/template-webhook'
 import { applyMessageStatus } from '@/lib/whatsapp/message-status-sync'
+import {
+  extractAdReferral,
+  recordAdReferral,
+  type WhatsAppReferralPayload,
+} from '@/lib/whatsapp/ad-referral'
 
 // The `after()` callback in POST runs within this route's max duration.
 // Inbound processing can fan out to per-media Meta verification calls, so
@@ -98,6 +103,8 @@ interface WhatsAppMessage {
   button?: { text?: string; payload?: string }
   /** Present when the customer swipe-replies to one of our messages. */
   context?: { id: string }
+  /** Present when the customer clicked a WhatsApp Status Ad or Click-to-WhatsApp Ad. */
+  referral?: WhatsAppReferralPayload
   /**
    * Why Meta could not hand this message over. Set on a `type:
    * 'unsupported'` delivery — a view-once photo, a poll, a disappearing
@@ -795,6 +802,20 @@ async function processMessage(
 
   if (convError) {
     console.error('Error updating conversation:', convError)
+  }
+
+  // Capture Meta Click-to-WhatsApp / WhatsApp Status Ad referral attribution if present.
+  const adReferral = extractAdReferral(message.referral)
+  if (adReferral) {
+    await recordAdReferral(supabaseAdmin(), {
+      accountId,
+      contactId: contactRecord.id,
+      conversationId: conversation.id,
+      messageId: message.id,
+      userId: configOwnerUserId,
+      referral: adReferral,
+      receivedAt,
+    })
   }
 
   // A customer writing again re-opens the thread (issue #409). Kept as a

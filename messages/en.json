@@ -48,7 +48,8 @@
     "followUps": "Follow-ups",
     "conversations": "Conversations",
     "reports": "Reports",
-    "teamManagement": "Team Management"
+    "teamManagement": "Team Management",
+    "statusAds": "Status Ads"
   },
   "Header": {
     "dashboard": "Dashboard",
@@ -70,7 +71,8 @@
     "leads": "Leads",
     "followUps": "Follow-ups",
     "reports": "Reports",
-    "team": "Team Management"
+    "team": "Team Management",
+    "statusAds": "Status Ads"
   },
   "ModeToggle": {
     "switchMode": "Switch to {mode} mode"

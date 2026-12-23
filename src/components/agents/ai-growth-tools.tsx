@@ -1,6 +1,7 @@
 'use client';
 
 import { useMemo, useState } from 'react';
+import Link from 'next/link';
 import { toast } from 'sonner';
 import { useTranslations } from 'next-intl';
 import {
@@ -134,7 +135,21 @@ export function AiGrowthTools() {
   }
 
   return (
-    <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+    <div className="space-y-4">
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl border border-primary/25 bg-primary/5 px-4 py-3">
+        <div className="flex items-center gap-2.5">
+          <Megaphone className="h-4 w-4 text-primary" />
+          <p className="text-xs text-foreground">
+            <strong>WhatsApp Status Ads Studio:</strong> Create 9:16 vertical Status ad PNGs and track incoming ad-referred parent leads.
+          </p>
+        </div>
+        <Link href="/status-ads">
+          <Button size="sm" variant="outline">
+            Open Status Ads Studio
+          </Button>
+        </Link>
+      </div>
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
       {/* Left: WhatsApp Link, QR & Chat Button Generator */}
       <Card className="border-border bg-card">
         <CardContent className="space-y-4 p-5">
@@ -385,6 +400,7 @@ export function AiGrowthTools() {
           )}
         </CardContent>
       </Card>
+      </div>
     </div>
   );
 }

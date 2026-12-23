@@ -175,6 +175,11 @@ BEGIN
     RAISE EXCEPTION 'RBAC member security RPCs are missing — migration 063 did not apply';
   END IF;
 
+  -- 064 WhatsApp Status / Meta Ad referral tracking.
+  IF to_regclass('public.ad_referrals') IS NULL THEN
+    RAISE EXCEPTION 'public.ad_referrals is missing — migration 064 did not apply';
+  END IF;
+
   RAISE NOTICE 'schema verification passed';
 END
 $$;
